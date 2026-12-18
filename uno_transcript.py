@@ -13,7 +13,8 @@ Notation
     r+2             pick up 2
     wr wy wg wb     wild, changed to red / yellow / green / blue
     w+4r            wild pick up 4, changed to red
-    p               picks up a card because they can't play
+    p               picks up a card and can't play it
+    (p r1)          picks up a card and plays it straight away
     (y7 g7)         one player plays several cards of the same kind in one turn
     b9u             the player calls uno
     b1!u            someone calls uno on them first, so they pick up 2
@@ -22,7 +23,8 @@ Notation
 
 House rules the generator plays by
     - +2 can be stacked on +2, and wild +4 on either; +2 can't go on a wild +4.
-    - If you can't play, you pick up one card and your turn ends.
+    - If you can't play, you pick up one card. If it fits, you usually play it
+      straight away, written (p r1); if not, your turn ends, written p.
     - Several cards of the same number or kind can go down together in brackets.
     - A player who takes a pick-up stack is never followed by a +2 or +4 that
       could have stacked on it, because the transcript would read it as a stack.
@@ -94,10 +96,11 @@ class Stalled(Exception):
 
 
 class Game:
-    def __init__(self, players, rng, call=0.75, catch=0.6, stack=0.85, together=0.7):
+    def __init__(self, players, rng, call=0.75, catch=0.6, stack=0.85, together=0.7, play_drawn=0.9):
         self.n = players
         self.rng = rng
         self.call, self.catch, self.stack, self.together = call, catch, stack, together
+        self.play_drawn = play_drawn
         self.names = string.ascii_uppercase[:players]
         self.deck = new_deck()
         rng.shuffle(self.deck)
@@ -175,6 +178,11 @@ class Game:
         if not options:
             who = self.cur
             self.draw(who, 1)
+            # A card that fits can go straight down. "(p ..." can't be read as a stack.
+            drawn = hand[-1]
+            if self.playable(drawn) and self.rng.random() < self.play_drawn:
+                self.play(drawn, drew=True)
+                return
             self.just_took = False
             self.row("p", who, "picks up a card")
             self.advance()
@@ -183,7 +191,7 @@ class Game:
         pool = plain if plain and self.rng.random() < 0.85 else options
         self.play(self.rng.choice(pool))
 
-    def play(self, first):
+    def play(self, first, drew=False):
         who, hand = self.cur, self.hands[self.cur]
         hand.remove(first)
         group = [first]
@@ -209,8 +217,12 @@ class Game:
                 self.dir = -self.dir
             self.pending += draw_amount(card)
 
-        token = written[0] if len(written) == 1 else "(" + " ".join(written) + ")"
         what = " and ".join(describe(c) for c in written)
+        if drew:
+            token = "(p " + " ".join(written) + ")"
+            what = "picks up a card and plays " + what
+        else:
+            token = written[0] if len(written) == 1 else "(" + " ".join(written) + ")"
         if self.pending:
             notes.append(f"{self.pending} to pick up")
         if self.top == "r" and self.n > 2:
