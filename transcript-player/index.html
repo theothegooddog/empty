@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Card transcript player</title>
-<meta name="claude:search" content="An animated player for shorthand transcripts of a colour-matching card game. Paste a transcript such as r5 r+2 (y7 g7) wb b9u, choose how many players, and watch each move play out around a card table: cards fly to the pile, pick-ups land in hands, and skips, reverses and uno calls pop up. Step forward and back, jump to any move, or play it at different speeds.">
+<title>Card transcript recorder</title>
+<meta name="claude:search" content="A live recorder and animated player for shorthand transcripts of colour-matching card games. While a game is played, tap the cards each player puts down, pick-ups, uno calls and special cards; it writes the transcript and keeps track of whose turn it is and how many cards everyone holds. Works with the classic deck, Show 'Em No Mercy and the Minecraft deck, then replays the game around a card table with flying cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -12,81 +12,141 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#faf9f6,#131211);--ink:light-dark(#1b1916,#f2eee8);--mut:light-dark(#655e55,#a8a096);
 --panel:light-dark(#ffffff,#1e1c1a);--panel2:light-dark(#f0ede7,#1a1816);--line:light-dark(#e0dbd2,#34302b);
---r:#e23d32;--y:#f4b400;--g:#23964a;--b:#2068d0;--k:#1b1a1f;--hl:#ffd23f;
+--r:#e23d32;--y:#f4b400;--g:#23964a;--b:#2068d0;--k:#1b1a1f;--n:#ffffff;--hl:#ffd23f;
 --felt:#20252b;--felt2:#2f363e;--wood:#7d4c2a;--wood2:#4b2b16}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
-.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin-inline:auto}
-header.band{padding-bottom:4px}
-h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}
+header.band{padding-bottom:0}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;font-weight:800;margin:0 0 6px;letter-spacing:-.01em}
 h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:18px;margin:0 0 10px}
 p{margin:0}
 .lede{color:var(--mut);max-width:62ch}
 code{font-family:inherit;font-weight:700;overflow-wrap:anywhere}
-pre{overflow-x:auto}
+.tabs{display:flex;gap:6px;background:var(--panel2);border:2px solid var(--line);border-radius:14px;padding:4px}
+.tabs a{display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.view[hidden]{display:none}
 
-.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start}
-@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel);display:inline-grid;place-items:center;cursor:pointer;padding:0 12px;font-weight:600}
+.btn svg{width:20px;height:20px;fill:currentColor}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:hover:not(:disabled){border-color:var(--mut)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn[aria-pressed=true]{background:var(--hl);border-color:var(--hl);color:#1b1916}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+select,input,textarea{font-size:16px;background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--ink)}
+textarea{resize:vertical;min-height:120px;line-height:1.5}
+.field{display:grid;gap:4px}
+.field>span,.lbl{font-weight:700;font-size:15px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
+.err{color:var(--r);font-weight:500}
+.err:empty{display:none}
 
-.status{font-size:19px;font-weight:700;min-height:1.6em}
-.status span{color:var(--mut);font-weight:500}
-
-.stagewrap{container-type:inline-size}
-.stage{position:relative;aspect-ratio:4/3;--cw:clamp(40px,11cqw,92px)}
-@container (max-width:540px){.stage{aspect-ratio:1/1.12}.stage .ci{display:none}}
-.table{position:absolute;inset:14% 12%;border-radius:50%;background:radial-gradient(ellipse at 40% 30%,var(--felt2),var(--felt) 72%);box-shadow:inset 0 8px 26px #0008,0 0 0 clamp(7px,2.2cqw,16px) var(--wood),0 0 0 calc(clamp(7px,2.2cqw,16px) + 3px) var(--wood2),0 24px 44px -12px #000a}
-.table::after{content:"";position:absolute;inset:-2px;border-radius:50%;box-shadow:inset 0 2px 0 #ffffff1f}
-.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px}
-.piles{display:flex;gap:calc(var(--cw)*.5);align-items:center}
-.deck,.pilewrap,.pile{position:relative;width:var(--cw);aspect-ratio:5/7.2}
-.deck .card{position:absolute;inset:0}
-.deck .card:first-child{transform:translate(3px,4px)}
-.pile::before{content:"";position:absolute;inset:-40% -55%;border-radius:50%;background:radial-gradient(closest-side,var(--ring,transparent),transparent);opacity:.6;transition:background .3s}
-.pile .card{position:absolute;inset:0;transform:rotate(var(--rot,0deg))}
-.pend{position:absolute;top:-14px;right:-20px;z-index:3;background:var(--r);color:#fff;font-weight:800;font-size:max(15px,calc(var(--cw)*.22));padding:2px 10px;border-radius:999px;border:2px solid #fff;box-shadow:0 3px 8px #0006}
-.pend[hidden]{display:none}
-.dir{width:max(22px,calc(var(--cw)*.4));height:max(22px,calc(var(--cw)*.4));color:#fff;opacity:.75;transition:transform .5s}
-.dir.ccw{transform:scaleX(-1)}
-
+/* cards */
 .card{--c:#888;width:var(--cw);aspect-ratio:5/7.2;border-radius:calc(var(--cw)*.13);background:var(--c);border:calc(var(--cw)*.06) solid #fff;position:relative;display:grid;place-items:center;color:#fff;font-weight:800;line-height:1;box-shadow:0 2px 6px #0006;user-select:none;overflow:hidden}
 .card::after{content:"";position:absolute;inset:0;background:linear-gradient(155deg,#ffffff38,transparent 42%);pointer-events:none}
-.card b{font-size:calc(var(--cw)*.46);text-shadow:0 2px 0 #0003}
-.card .ci{position:absolute;top:6%;left:9%;font-size:calc(var(--cw)*.17)}
+.card b{font-size:calc(var(--cw)*.46);text-shadow:0 2px 0 #0003;white-space:nowrap}
+.card b.s2{font-size:calc(var(--cw)*.34)}.card b.s3{font-size:calc(var(--cw)*.27)}
+.card .ci{position:absolute;top:6%;left:9%;font-size:calc(var(--cw)*.15);white-space:nowrap}
 .card .ci.z{top:auto;left:auto;bottom:6%;right:9%;transform:rotate(180deg)}
-.k-r{--c:var(--r)}.k-y{--c:var(--y);color:#2a2000}.k-g{--c:var(--g)}.k-b{--c:var(--b)}
+.k-r{--c:var(--r)}.k-y{--c:var(--y);color:#2a2000}.k-g{--c:var(--g)}.k-b{--c:var(--b)}.k-n{--c:var(--n)}
 .card.w{background:var(--k);border-color:var(--c);color:#fff}
 .dia{display:grid;grid-template-columns:1fr 1fr;width:calc(var(--cw)*.42);aspect-ratio:1;transform:rotate(45deg);border-radius:3px;overflow:hidden}
 .dia i:nth-child(1){background:var(--r)}.dia i:nth-child(2){background:var(--b)}.dia i:nth-child(3){background:var(--y)}.dia i:nth-child(4){background:var(--g)}
 .card.back{background:repeating-linear-gradient(135deg,#2c2b33 0 5px,#36353e 5px 10px)}
 .card.back .dia{width:calc(var(--cw)*.3)}
 .card.empty{background:transparent;border:2px dashed #ffffff55;box-shadow:none}
+.tag{display:flex;align-items:center;gap:6px;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:2px 11px 2px 3px;font-weight:700;font-size:15px;box-shadow:0 2px 6px #0003;transition:box-shadow .2s,border-color .2s;white-space:nowrap}
+.nm{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px}
+.flag{font-size:13px;font-weight:800;padding:1px 9px;border-radius:999px;background:var(--y);color:#2a2000;display:none}
+.on>.tag,.tag.on{border-color:var(--hl);box-shadow:0 0 0 3px var(--hl),0 4px 14px #0004}
+.win>.tag,.tag.win{background:var(--hl);border-color:var(--hl);color:#1b1916}
+.out>.tag,.tag.out{opacity:.45;text-decoration:line-through}
+.uno .flag,.win .flag,.out .flag{display:block}
+.out .flag{background:var(--r);color:#fff}
+.dir{width:max(22px,calc(var(--cw)*.4));height:max(22px,calc(var(--cw)*.4));color:#fff;opacity:.75;transition:transform .5s}
+.dir.ccw{transform:scaleX(-1)}
+.pend{position:absolute;top:-14px;right:-20px;z-index:3;background:var(--r);color:#fff;font-weight:800;font-size:max(15px,calc(var(--cw)*.22));padding:2px 10px;border-radius:999px;border:2px solid #fff;box-shadow:0 3px 8px #0006}
+.pend[hidden]{display:none}
 
+/* recorder */
+.rgrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"live setup" "live text";gap:16px clamp(18px,3vw,40px);align-items:start}
+.rgrid>.setup{grid-area:setup}.rgrid>.live{grid-area:live}.rgrid>.rtx{grid-area:text}
+@media(max-width:880px){.rgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"setup" "live" "text"}}
+.turn{overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:radial-gradient(ellipse at 30% 20%,var(--felt2),var(--felt) 75%);color:#fff;border-radius:22px;padding:16px 20px 16px 22px;box-shadow:inset 0 0 0 5px var(--wood),inset 0 0 0 8px var(--wood2);--cw:64px}
+.turn .pilewrap{position:relative;width:var(--cw);aspect-ratio:5/7.2}
+.turn .pilewrap::before{content:"";position:absolute;inset:-40% -55%;border-radius:50%;background:radial-gradient(closest-side,var(--ring,transparent),transparent);opacity:.6}
+.turn .pilewrap .card{position:relative}
+.rstatus{font-size:clamp(22px,3.4vw,30px);font-weight:800;line-height:1.1}
+.rbuild{margin-top:6px;color:#ffffffd0;min-height:1.5em}
+.rlast{margin-top:6px;color:#ffffffa0;font-size:15px}
+.rwarn{margin-top:6px;color:#ffb3ab;font-size:15px}.rwarn:empty{display:none}
+.rdir{display:inline-block;vertical-align:-5px;margin-left:6px;width:26px;height:26px}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.ctabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.ctabs button{height:44px;border-radius:12px;border:3px solid transparent;background:var(--c);color:#fff;font-weight:700;cursor:pointer}
+.ctabs .k-y{color:#2a2000}
+.ctabs button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg) inset}
+.pad{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px;--cw:50px;margin-bottom:12px}
+.cb{display:grid;justify-items:center;gap:4px;padding:8px 2px 6px;border:2px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;min-height:44px}
+.cb:hover{border-color:var(--mut)}
+.cb span{font-size:13px;color:var(--mut);line-height:1.15;text-align:center}
+.cb .card .ci{display:none}
+.setup{background:var(--panel2);border:2px solid var(--line);border-radius:16px;padding:4px 16px}
+.setup summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.setup .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
+.setup .full{grid-column:1/-1}
+.rtx{display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.note{color:var(--mut);font-size:15px}
+
+dialog{border:0;border-radius:18px;padding:20px;background:var(--panel);color:var(--ink);width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px #0008}
+dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:14px}
+.dgroup{display:grid;gap:8px}
+.dgroup[hidden]{display:none}
+.dopts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.dopts button{height:48px;border-radius:12px;border:3px solid transparent;font-weight:700;cursor:pointer;background:var(--c,var(--panel2));color:#fff}
+.dopts .pl{--c:var(--panel2);color:var(--ink);border-color:var(--line)}
+.dopts .k-y{color:#2a2000}
+.dopts button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel) inset}
+.stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px}
+.stepper input{text-align:center;font-weight:700}
+.dact{display:flex;justify-content:flex-end;gap:8px}
+
+/* watch */
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.status{font-size:19px;font-weight:700;min-height:1.6em}
+.status span{color:var(--mut);font-weight:500}
+.stagewrap{container-type:inline-size}
+.stage{position:relative;aspect-ratio:4/3;--cw:clamp(40px,11cqw,92px)}
+@container (max-width:540px){.stage{aspect-ratio:1/1.12}.stage .ci{display:none}}
+.table{position:absolute;inset:14% 12%;border-radius:50%;background:radial-gradient(ellipse at 40% 30%,var(--felt2),var(--felt) 72%);box-shadow:inset 0 8px 26px #0008,0 0 0 clamp(7px,2.2cqw,16px) var(--wood),0 0 0 calc(clamp(7px,2.2cqw,16px) + 3px) var(--wood2),0 24px 44px -12px #000a}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px}
+.piles{display:flex;gap:calc(var(--cw)*.5);align-items:center}
+.deck,.stage .pilewrap,.pile{position:relative;width:var(--cw);aspect-ratio:5/7.2}
+.deck .card{position:absolute;inset:0}
+.deck .card:first-child{transform:translate(3px,4px)}
+.pile::before{content:"";position:absolute;inset:-40% -55%;border-radius:50%;background:radial-gradient(closest-side,var(--ring,transparent),transparent);opacity:.6;transition:background .3s}
+.pile .card{position:absolute;inset:0;transform:rotate(var(--rot,0deg))}
 .seat{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:3px;z-index:2}
 .fan{display:flex;height:calc(var(--cw)*.46);padding-left:calc(var(--cw)*.22)}
 .fan i{width:calc(var(--cw)*.32);aspect-ratio:5/7.2;margin-left:calc(var(--cw)*-.22);border-radius:4px;background:repeating-linear-gradient(135deg,#2c2b33 0 4px,#36353e 4px 8px);border:2px solid #fff;box-shadow:0 1px 3px #0005}
-.tag{display:flex;align-items:center;gap:6px;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:2px 11px 2px 3px;font-weight:700;font-size:15px;box-shadow:0 2px 6px #0003;transition:box-shadow .2s,border-color .2s;white-space:nowrap}
-.nm{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px}
-.seat.on .tag{border-color:var(--hl);box-shadow:0 0 0 3px var(--hl),0 4px 14px #0004}
-.seat.win .tag{background:var(--hl);border-color:var(--hl);color:#1b1916}
-.seat.win .nm{background:#1b1916;color:var(--hl)}
-.flag{font-size:13px;font-weight:800;padding:1px 9px;border-radius:999px;background:var(--y);color:#2a2000;display:none}
-.seat.uno .flag,.seat.win .flag{display:block}
-
 .fly{position:absolute;left:0;top:0;z-index:8;pointer-events:none}
 .bub{position:absolute;left:0;top:0;z-index:9;pointer-events:none;font-weight:800;font-size:15px;padding:4px 12px;border-radius:14px;background:#fff;color:#1b1916;box-shadow:0 4px 14px #0005;white-space:nowrap}
 .bub.uno{background:var(--y);color:#2a2000}.bub.hot{background:var(--r);color:#fff}.bub.win{background:var(--hl)}
-
-button,select,input,textarea{font:inherit;color:inherit}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.btn{min-width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel);display:grid;place-items:center;cursor:pointer;padding:0 10px}
-.btn svg{width:20px;height:20px;fill:currentColor}
-.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:68px}
-.btn:hover{border-color:var(--mut)}
-:focus-visible{outline:3px solid var(--b);outline-offset:2px}
-select,input,textarea{font-size:16px;background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
 .speed{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:500}
 .speed select{width:auto}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-height:9.8em;overflow:auto;padding:3px}
@@ -95,15 +155,9 @@ select,input,textarea{font-size:16px;background:var(--panel);border:2px solid va
 .chip.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.bad{border-color:var(--r)}
 .chip.err{border-style:dashed;border-color:var(--r);color:var(--r);cursor:default}
-
 .side{display:grid;gap:12px}
-.field{display:grid;gap:4px}
-.field>span,.side h2{font-weight:700;font-size:15px;margin:0}
-.side h2{margin-top:6px}
-textarea{resize:vertical;min-height:132px;line-height:1.5}
-.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.err{color:var(--r);font-weight:500}
-.err:empty{display:none}
+.side h2{font-size:15px;margin:6px 0 0}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .log{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto;border-top:2px solid var(--line);position:relative}
 .log li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;color:var(--mut)}
 .log li.done{color:var(--ink)}
@@ -111,29 +165,95 @@ textarea{resize:vertical;min-height:132px;line-height:1.5}
 .log .mv{font-weight:700;color:var(--mut);text-align:right}
 .log em{display:block;color:var(--r);font-style:normal;font-size:14px}
 
+/* key */
 .key{background:var(--panel2);border-top:1px solid var(--line);margin-top:clamp(16px,3vw,32px)}
-.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 28px;margin-bottom:28px}
-.k{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.k .cards{display:flex;gap:4px;--cw:34px}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:0 28px;margin-bottom:28px}
+.k{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.k .cards{display:flex;gap:4px;--cw:30px}
 .k .ci{display:none}
 .k p{color:var(--mut);font-size:15px}
 .k p code{color:var(--ink);font-size:16px}
 .make{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
 @media(max-width:760px){.make{grid-template-columns:minmax(0,1fr)}}
 .make p+p{margin-top:8px}
-.copyrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:var(--mut);font-weight:500}
+.copyrow{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;color:var(--mut);font-weight:500}
 .copyrow .btn{height:36px;min-width:0;font-size:15px}
-pre{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:0;font:500 15px/1.6 Rubik,system-ui,sans-serif}
+pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:0;font:500 15px/1.6 Rubik,system-ui,sans-serif}
 @media(prefers-reduced-motion:reduce){.dir,.tag,.pile::before{transition:none}}
 </style>
 </head>
 <body>
-<header class="band"><div class="wrap">
-  <h1>Card transcript player</h1>
-  <p class="lede">Paste a game written in the shorthand and watch it play out around the table, one move at a time.</p>
+<header class="band"><div class="wrap head">
+  <div>
+    <h1>Card transcript recorder</h1>
+    <p class="lede">Tap what each player puts down while you play, then watch the whole game back around the table.</p>
+  </div>
+  <nav class="tabs" aria-label="View"><a href="#record" id="t-record">Record live</a><a href="#watch" id="t-watch">Watch</a></nav>
 </div></header>
 
-<main class="band"><div class="wrap grid">
+<main>
+<section class="band view" id="v-record"><div class="wrap rgrid">
+  <details class="setup" id="setup">
+    <summary>Game setup</summary>
+    <div class="grid2">
+      <label class="field full" for="rdeck"><span>Deck</span>
+        <select id="rdeck"><option value="classic">Classic</option><option value="no-mercy">Show ’Em No Mercy</option><option value="minecraft">Minecraft</option></select>
+      </label>
+      <label class="field" for="rplayers"><span>Players</span><select id="rplayers"></select></label>
+      <label class="field" for="rstack"><span>Stacking</span>
+        <select id="rstack"><option value="classic">+2 on +2, wild +4 on either</option><option value="value">Same or higher</option><option value="off">No stacking</option></select>
+      </label>
+      <label class="field full" for="rkeep"><span>After picking up a stack</span>
+        <select id="rkeep"><option value="keep">They still play their turn</option><option value="lose">They miss their turn</option></select>
+      </label>
+      <label class="check" for="r70"><input type="checkbox" id="r70"> 7 swaps, 0 passes</label>
+      <label class="check" for="rmercy"><input type="checkbox" id="rmercy"> Out at 25 cards</label>
+      <p class="note full">Changing the deck sets its usual rules; adjust them to match how you play.</p>
+    </div>
+  </details>
+
+  <div class="live">
+    <div class="turn">
+      <div class="pilewrap" id="rpile"><div class="pend" id="rpend" hidden></div></div>
+      <div>
+        <div class="rstatus" id="rstatus" aria-live="polite"></div>
+        <div class="rbuild" id="rbuild"></div>
+        <div class="rlast" id="rlast"></div>
+        <div class="rwarn" id="rwarn"></div>
+      </div>
+    </div>
+    <div class="strip" id="rseats" aria-label="Players and their cards"></div>
+    <div class="acts">
+      <button class="btn" id="b-pick">Pick up</button>
+      <button class="btn" id="b-creeper" hidden>Creeper +3</button>
+      <button class="btn" id="b-together" aria-pressed="false">Play together</button>
+      <button class="btn main" id="b-done">Done</button>
+      <button class="btn" id="b-uno" aria-pressed="false">Uno</button>
+      <button class="btn" id="b-caught" aria-pressed="false">Caught</button>
+      <button class="btn" id="b-undo">Undo</button>
+    </div>
+    <div class="ctabs" id="rtabs" role="group" aria-label="Card colour">
+      <button class="k-r" data-c="r" aria-pressed="false">Red</button><button class="k-y" data-c="y" aria-pressed="false">Yellow</button><button class="k-g" data-c="g" aria-pressed="false">Green</button><button class="k-b" data-c="b" aria-pressed="false">Blue</button>
+    </div>
+    <div class="pad" id="rpad" aria-label="Coloured cards"></div>
+    <div class="pad" id="rwild" aria-label="Wild cards"></div>
+  </div>
+
+  <div class="rtx">
+    <label class="field" for="rtext"><span>Transcript</span>
+      <textarea id="rtext" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </label>
+    <p class="err" id="rerr" role="alert"></p>
+    <div class="row">
+      <button class="btn main" id="b-watch">Watch replay</button>
+      <button class="btn" id="b-copy">Copy</button>
+      <button class="btn" id="b-new">New game</button>
+    </div>
+    <p class="note" id="rsample">This is a sample No Mercy game in progress. Press New game to start your own.</p>
+  </div>
+</div></section>
+
+<section class="band view" id="v-watch" hidden><div class="wrap grid">
   <section>
     <div class="status" id="status" aria-live="polite"></div>
     <div class="stagewrap">
@@ -166,7 +286,8 @@ pre{background:var(--panel);border:2px solid var(--line);border-radius:12px;padd
     <label class="field" for="tx"><span>Transcript</span>
       <textarea id="tx" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
     </label>
-    <div class="row">
+    <div class="two">
+      <label class="field" for="wdeck"><span>Deck</span><select id="wdeck"><option value="classic">Classic</option><option value="no-mercy">No Mercy</option><option value="minecraft">Minecraft</option></select></label>
       <label class="field" for="np"><span>Players</span><select id="np"></select></label>
       <label class="field" for="start"><span>First card</span><input id="start" placeholder="e.g. r3" autocapitalize="off" autocomplete="off"></label>
     </div>
@@ -177,13 +298,26 @@ pre{background:var(--panel);border:2px solid var(--line);border-radius:12px;padd
         <option value="1">Generated · 3 players (seed 3)</option>
         <option value="2">Generated · 4 players (seed 4)</option>
         <option value="3">Generated · 2 players (seed 5)</option>
+        <option value="4">Sample No Mercy game · 4 players</option>
       </select>
     </label>
     <p class="err" id="err" role="alert"></p>
     <h2>Moves</h2>
     <ol class="log" id="log"></ol>
   </aside>
-</div></main>
+</div></section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h3 id="dlgt"></h3>
+    <div class="dgroup" id="dlgc"><span class="lbl" id="dlgcl">Colour</span><div class="dopts" id="dlgco"></div></div>
+    <div class="dgroup" id="dlgp"><span class="lbl" id="dlgpl">Player</span><div class="dopts" id="dlgpo"></div></div>
+    <div class="dgroup" id="dlgn"><label class="lbl" for="dlgnum" id="dlgnl">How many</label>
+      <div class="stepper"><button type="button" class="btn" data-d="-1" aria-label="One fewer">−</button><input type="number" id="dlgnum" inputmode="numeric" min="0"><button type="button" class="btn" data-d="1" aria-label="One more">+</button></div></div>
+    <div class="dact"><button class="btn" value="cancel">Cancel</button><button class="btn main" value="ok" id="dlgok">OK</button></div>
+  </form>
+</dialog>
 
 <section class="band key"><div class="wrap">
   <h2>How the shorthand reads</h2>
@@ -191,25 +325,43 @@ pre{background:var(--panel);border:2px solid var(--line);border-radius:12px;padd
     <div class="k"><span class="cards" data-c="r5"></span><p><code>r5</code> A number card: colour letter, then the number. <code>r y g b</code> are red, yellow, green and blue.</p></div>
     <div class="k"><span class="cards" data-c="rs"></span><p><code>rs</code> Skip. The next player misses their turn.</p></div>
     <div class="k"><span class="cards" data-c="rr"></span><p><code>rr</code> Reverse. Play goes the other way; with 2 players it works like a skip.</p></div>
-    <div class="k"><span class="cards" data-c="r+2"></span><p><code>r+2</code> Pick up 2. The next player stacks another or picks them up. Picking up isn't written: they pick up, then have their turn, so in <code>r+2 r+2 r4</code> A picks up 4 and plays r4.</p></div>
+    <div class="k"><span class="cards" data-c="r+2"></span><p><code>r+2</code> Pick up 2. The next player stacks or picks them up. Picking up isn't written: in <code>r+2 r+2 r4</code> A picks up 4, then plays r4.</p></div>
     <div class="k"><span class="cards" data-c="wr"></span><p><code>wr</code> Wild, changed to red. <code>wy wg wb</code> for the other colours.</p></div>
     <div class="k"><span class="cards" data-c="w+4r"></span><p><code>w+4r</code> Wild pick up 4, changed to red.</p></div>
     <div class="k"><span class="cards" data-c="p"></span><p><code>p</code> Picks up a card and can't play it.</p></div>
-    <div class="k"><span class="cards" data-c="p r1"></span><p><code>(p r1)</code> Picks up a card and plays it straight away.</p></div>
+    <div class="k"><span class="cards" data-c="p r1"></span><p><code>(p r1)</code> Picks up a card and plays it straight away. <code>(p p p r9)</code> for picking up until one fits.</p></div>
     <div class="k"><span class="cards" data-c="y7 g7"></span><p><code>(y7 g7)</code> Several cards played together in one turn.</p></div>
     <div class="k"><span class="cards" data-c="b9"></span><p><code>b9u</code> Plays b9 and calls uno.</p></div>
     <div class="k"><span class="cards" data-c="b1"></span><p><code>b1!u</code> Plays b1, forgets to call uno, gets caught and picks up 2.</p></div>
+  </div>
+  <h2>Show ’Em No Mercy cards</h2>
+  <div class="keys">
+    <div class="k"><span class="cards" data-c="r+4"></span><p><code>r+4</code> Coloured pick up 4.</p></div>
+    <div class="k"><span class="cards" data-c="rd3"></span><p><code>rd3</code> Red discard all, putting down 3 more red cards with it. Plain <code>rd</code> if it was the only one.</p></div>
+    <div class="k"><span class="cards" data-c="re"></span><p><code>re</code> Red skip everyone. Everyone else is skipped and the same player goes again.</p></div>
+    <div class="k"><span class="cards" data-c="wr+4g"></span><p><code>wr+4g</code> Wild reverse pick up 4, changed to green.</p></div>
+    <div class="k"><span class="cards" data-c="w+6r w+10r"></span><p><code>w+6r</code> and <code>w+10r</code> Wild pick up 6 or 10, changed to red.</p></div>
+    <div class="k"><span class="cards" data-c="wc4b"></span><p><code>wc4b</code> Colour roulette. The next player picked blue, turned over 4 cards, kept them and misses their turn.</p></div>
+    <div class="k"><span class="cards" data-c="r7>c"></span><p><code>r7&gt;c</code> With 7 swaps on: plays a red 7 and swaps hands with player C.</p></div>
+    <div class="k"><span class="cards" data-c="r0"></span><p><code>r0</code> With 0 passes on: everyone passes their hand on, in the direction of play. Nothing extra to write.</p></div>
+  </div>
+  <h2>Classic and Minecraft extras</h2>
+  <div class="keys">
+    <div class="k"><span class="cards" data-c="wsr>c"></span><p><code>wsr&gt;c</code> Wild swap hands, changed to red, swapped with player C.</p></div>
+    <div class="k"><span class="cards" data-c="wxr"></span><p><code>wxr</code> Wild shuffle hands, changed to red. All hands are shuffled and dealt out again, starting with the next player.</p></div>
+    <div class="k"><span class="cards" data-c="wb"></span><p>A blank wild you wrote your own rule on is written like any wild: <code>wb</code>.</p></div>
+    <div class="k"><span class="cards" data-c="p c r4"></span><p><code>(p c r4)</code> Minecraft: picked up a Creeper, showed it and picked up 3 more, then played r4. A Creeper played from the hand is a normal wild, like <code>wr</code>.</p></div>
   </div>
   <div class="make">
     <div>
       <h2>Reading the turns</h2>
       <p>A space means it's the next player's turn. Players are A, B, C and so on, clockwise around the table, and A goes first.</p>
-      <p>An optional first line such as <code># players 3, first card r3</code> sets the number of players and the card turned over at the start. Other lines starting with <code>#</code> are ignored.</p>
+      <p>The first line, such as <code># deck no-mercy, players 4, first card g3, rules: stack-up keep-turn 7-0 mercy-25</code>, sets up the table. The recorder writes it for you; other lines starting with <code>#</code> are ignored.</p>
     </div>
     <div>
       <h2>Make random games</h2>
-      <p>The Python script <code>uno_transcript.py</code> writes games in this shorthand. Paste its whole output into the transcript box.</p>
-      <div class="copyrow" style="margin-top:12px"><span>4 players, with a move-by-move table</span><button class="btn" id="copy">Copy</button></div>
+      <p>The Python script <code>uno_transcript.py</code> writes classic games in this shorthand. Paste its whole output into the Watch transcript box.</p>
+      <div class="copyrow"><span>4 players, with a move-by-move table</span><button class="btn" id="copy">Copy</button></div>
       <pre id="cmd">python3 uno_transcript.py -n 4 --explain</pre>
     </div>
   </div>
@@ -219,44 +371,87 @@ pre{background:var(--panel);border:2px solid var(--line);border-radius:12px;padd
 {
 const NAMES = {r: 'red', y: 'yellow', g: 'green', b: 'blue'};
 const LETTERS = 'ABCDEFGHIJ';
+const DECKS = {
+  'classic': {name: 'Classic', rules: {stack: 'classic', keepTurn: true, sevenZero: false, mercy: 0}},
+  'no-mercy': {name: "Show 'Em No Mercy", rules: {stack: 'value', keepTurn: true, sevenZero: true, mercy: 25}},
+  'minecraft': {name: 'Minecraft', rules: {stack: 'classic', keepTurn: true, sevenZero: false, mercy: 0}},
+};
 
 function parseCard(s) {
   let m;
-  if ((m = /^([rygb])(\d)$/.exec(s))) return {code: s, color: m[1], kind: 'num', rank: m[2], face: m[2]};
+  const who = x => x ? x.charCodeAt(0) - 97 : null;
+  if ((m = /^([rygb])(\d)(?:>([a-j]))?$/.exec(s))) return {code: s, color: m[1], kind: 'num', rank: m[2], face: m[2], target: who(m[3])};
   if ((m = /^([rygb])s$/.exec(s))) return {code: s, color: m[1], kind: 'skip', rank: 's', face: '⊘'};
   if ((m = /^([rygb])r$/.exec(s))) return {code: s, color: m[1], kind: 'rev', rank: 'r', face: '⇄'};
   if ((m = /^([rygb])\+(\d+)$/.exec(s))) return {code: s, color: m[1], kind: 'draw', rank: '+' + m[2], amount: +m[2], face: '+' + m[2]};
+  if ((m = /^([rygb])d(\d*)$/.exec(s))) return {code: s, color: m[1], kind: 'discard', rank: 'd', face: '⇊', extra: +(m[2] || 0)};
+  if ((m = /^([rygb])e$/.exec(s))) return {code: s, color: m[1], kind: 'everyone', rank: 'e', face: '⊘⊘'};
   if ((m = /^w([rygb])$/.exec(s))) return {code: s, color: m[1], kind: 'wild', rank: 'w', wild: true, face: 'W'};
   if ((m = /^w\+(\d+)([rygb])$/.exec(s))) return {code: s, color: m[2], kind: 'wdraw', rank: 'w+' + m[1], amount: +m[1], wild: true, face: '+' + m[1]};
+  if ((m = /^wr\+(\d+)([rygb])$/.exec(s))) return {code: s, color: m[2], kind: 'wrevdraw', rank: 'wr+' + m[1], amount: +m[1], wild: true, face: '⇄' + m[1]};
+  if ((m = /^wc(\d+)([rygb])$/.exec(s))) return {code: s, color: m[2], kind: 'roulette', rank: 'wc', took: +m[1], wild: true, face: '◎'};
+  if ((m = /^ws([rygb])(?:>([a-j]))?$/.exec(s))) return {code: s, color: m[1], kind: 'swap', rank: 'ws', wild: true, face: '⇅', target: who(m[2])};
+  if ((m = /^wx([rygb])$/.exec(s))) return {code: s, color: m[1], kind: 'shuffle', rank: 'wx', wild: true, face: '✲'};
   return null;
 }
 
 function cardName(c) {
   const n = NAMES[c.color];
-  if (c.kind === 'wild') return `wild, changed to ${n}`;
-  if (c.kind === 'wdraw') return `wild +${c.amount}, changed to ${n}`;
-  if (c.kind === 'skip') return `${n} skip`;
-  if (c.kind === 'rev') return `${n} reverse`;
-  if (c.kind === 'draw') return `${n} +${c.amount}`;
+  switch (c.kind) {
+    case 'wild': return `wild, changed to ${n}`;
+    case 'wdraw': return `wild +${c.amount}, changed to ${n}`;
+    case 'wrevdraw': return `wild reverse +${c.amount}, changed to ${n}`;
+    case 'roulette': return 'colour roulette';
+    case 'swap': return `wild swap hands, changed to ${n}`;
+    case 'shuffle': return `wild shuffle hands, changed to ${n}`;
+    case 'skip': return `${n} skip`;
+    case 'rev': return `${n} reverse`;
+    case 'draw': return `${n} +${c.amount}`;
+    case 'discard': return `${n} discard all`;
+    case 'everyone': return `${n} skip everyone`;
+  }
   return `${n} ${c.rank}`;
 }
 
-// A pick-up card carries on a stack: +2 on +2, wild +4 on either, never +2 on a wild +4.
-function canStack(c, top) {
-  if (!c || !c.amount) return false;
+// Can card c carry on a pick-up stack whose last card is top?
+function canStack(c, top, rules) {
+  if (!rules.stack || !c || !c.amount || !top || !top.amount) return false;
+  if (rules.stack === 'value') return c.amount >= top.amount;
   return c.wild || !top.wild;
 }
 
-// "# players 3, first card r3" on a comment line sets up the table.
+function parseRules(str) {
+  const w = str.split(/[\s,]+/), r = {};
+  if (w.includes('no-stacking')) r.stack = false;
+  else if (w.includes('stack-up')) r.stack = 'value';
+  else if (w.includes('stacking')) r.stack = 'classic';
+  if (w.includes('lose-turn')) r.keepTurn = false;
+  else if (w.includes('keep-turn')) r.keepTurn = true;
+  r.sevenZero = w.includes('7-0');
+  const m = w.find(x => /^mercy(-\d+)?$/.test(x));
+  r.mercy = m ? (+m.slice(6) || 25) : 0;
+  return r;
+}
+
+function rulesText(r) {
+  return [r.stack === 'value' ? 'stack-up' : r.stack ? 'stacking' : 'no-stacking', r.keepTurn ? 'keep-turn' : 'lose-turn',
+    r.sevenZero && '7-0', r.mercy && 'mercy-' + r.mercy].filter(Boolean).join(' ');
+}
+
+// "# deck no-mercy, players 4, first card r3, rules: stack-up keep-turn 7-0 mercy-25"
 function readMeta(text) {
   const meta = {};
   for (const line of text.split('\n')) {
-    const t = line.trim();
+    const t = line.trim().toLowerCase();
     if (!t.startsWith('#')) continue;
-    let m = /players?\s*:?\s*(\d+)/i.exec(t);
+    let m = /players?\s*:?\s*(\d+)/.exec(t);
     if (m && meta.players == null) meta.players = +m[1];
-    m = /first card\s*:?\s*([a-z0-9+]+)/i.exec(t);
-    if (m && meta.start == null) meta.start = m[1].toLowerCase();
+    m = /first card\s*:?\s*([a-z0-9+>]+)/.exec(t);
+    if (m && meta.start == null) meta.start = m[1];
+    m = /deck\s*:?\s*(classic|no-mercy|minecraft)/.exec(t);
+    if (m && meta.deck == null) meta.deck = m[1];
+    m = /rules\s*:?\s*([a-z0-9 \-]+)/.exec(t);
+    if (m && meta.rules == null) meta.rules = parseRules(m[1]);
   }
   return meta;
 }
@@ -300,142 +495,539 @@ function tokenize(text) {
       items = [card];
     }
     const text = (group ? '(' + items.join(' ') + ')' : items[0]) + suffix;
-    // In brackets, p's come first: (p r1) picks up a card, then plays r1.
-    let pick = items.findIndex(x => x !== 'p');
-    if (pick < 0) pick = items.length;
-    const rest = items.slice(pick);
-    if (rest.includes('p')) { err = {at: toks.length, text, msg: 'In brackets, "p" goes before the cards played'}; break; }
-    if (!rest.length) { toks.push({text, pick, group, suffix}); continue; }
+    // p (pick up) and c (Creeper drawn) come first, then the cards played: (p c r4).
+    let k = 0;
+    while (k < items.length && (items[k] === 'p' || items[k] === 'c')) k++;
+    const draws = items.slice(0, k), rest = items.slice(k);
+    if (rest.some(x => x === 'p' || x === 'c')) { err = {at: toks.length, text, msg: 'In brackets, p and c go before the cards played'}; break; }
     const cards = rest.map(parseCard);
-    const bad = rest.find((x, k) => !cards[k]);
+    const bad = rest.find((x, n) => !cards[n]);
     if (bad !== undefined) { err = {at: toks.length, text, msg: `Can't read "${bad}"`}; break; }
-    toks.push({text, pick, cards, group, suffix});
+    toks.push({text, draws, cards, group, suffix});
   }
   return {toks, err};
 }
 
-function decode(toks, n, startCode) {
-  const L = LETTERS.slice(0, n);
-  const mod = x => ((x % n) + n) % n;
+function decode(toks, n, startCode, rules) {
+  rules = {...DECKS.classic.rules, ...(rules || {})};
+  const L = [...LETTERS.slice(0, n)];
   let serial = 0;
-  const s = {counts: Array(n).fill(7), cur: 0, dir: 1, pending: 0, top: null, pile: [], uno: Array(n).fill(false), winner: -1};
+  const s = {counts: Array(n).fill(7), out: Array(n).fill(false), cur: 0, dir: 1, pending: 0, top: null, pile: [], uno: Array(n).fill(false), winner: -1};
   const first = startCode ? parseCard(startCode) : null;
   if (first) { first.sn = serial++; s.top = first; s.pile = [first]; }
-  const snap = () => ({...s, counts: [...s.counts], uno: [...s.uno], pile: [...s.pile]});
+  const snap = () => ({...s, counts: [...s.counts], out: [...s.out], uno: [...s.uno], pile: [...s.pile]});
+  const active = () => s.out.filter(o => !o).length;
+  // The player k places on from p, in the direction of play, missing anyone who is out.
+  const step = (p, k = 1) => { let q = p; for (let i = 0; i < k; i++) { let g = 0; do { q = (q + s.dir + n) % n; } while (s.out[q] && ++g < n); } return q; };
   const snaps = [snap()], steps = [];
 
   for (const t of toks) {
     const ev = [], said = [], warn = [];
-    if (s.winner >= 0) warn.push('The game was already over');
-    // Nobody stacked: the player picks up the stack (not written), then the
-    // move written here is their own turn. So "r+2 r+2 r4" is A picking up 4, then playing r4.
-    if (s.pending && (t.pick || !canStack(t.cards[0], s.top))) {
-      ev.push({t: 'take', p: s.cur, n: s.pending});
-      said.push(`${L[s.cur]} picks up ${s.pending}`);
-      s.counts[s.cur] += s.pending;
-      s.uno[s.cur] = false;
-      s.pending = 0;
-    }
-    const p = s.cur;
-    if (t.pick) {
-      ev.push({t: 'draw', p, n: t.pick});
-      said.push(t.pick === 1 ? `${L[p]} picks up a card` : `${L[p]} picks up ${t.pick} cards`);
-      s.counts[p] += t.pick;
-      s.uno[p] = false;
-      if (!t.cards) s.cur = mod(p + s.dir);
-    }
-    if (t.cards) {
-      const cs = t.cards, c0 = cs[0];
-      if (!s.pending && s.top && !(c0.wild || c0.color === s.top.color || c0.rank === s.top.rank))
-        warn.push(`${c0.code} doesn't match the ${cardName(s.top)} on the pile`);
-      if (cs.some(c => c.rank !== c0.rank)) warn.push('Cards played together are usually all the same number or kind');
-      let skips = 0, flips = 0;
-      for (const c of cs) {
-        c.sn = serial++;
-        s.counts[p]--;
-        s.top = c;
-        s.pile = [...s.pile, c].slice(-4);
-        if (c.kind === 'skip' || (c.kind === 'rev' && n === 2)) skips++;
-        else if (c.kind === 'rev') { flips++; s.dir = -s.dir; }
-        if (c.amount) s.pending += c.amount;
+    const mercy = () => {
+      if (!rules.mercy) return;
+      for (let i = 0; i < n; i++) if (!s.out[i] && s.counts[i] >= rules.mercy) {
+        s.out[i] = true;
+        s.uno[i] = false;
+        ev.push({t: 'out', p: i});
+        said.push(`${L[i]} has ${s.counts[i]} cards and is out`);
       }
-      ev.push({t: 'play', p, cards: cs});
-      said.push(`${L[p]} plays ${cs.map(cardName).join(' and ')}` + (s.pending ? `, so ${s.pending} to pick up` : ''));
-      if (flips % 2) { ev.push({t: 'rev', dir: s.dir}); said.push('Play goes the other way'); }
-      if (s.counts[p] < 0) { warn.push(`${L[p]} has played more cards than they were holding`); s.counts[p] = 0; }
-      if (s.counts[p] === 0) {
-        s.winner = p;
-        s.uno[p] = false;
-        ev.push({t: 'win', p});
-        said.push(`${L[p]} wins`);
-      } else {
-        s.uno[p] = false;
-        if (t.suffix === 'u') {
-          ev.push({t: 'uno', p});
-          said.push(`${L[p]} calls uno`);
-          s.uno[p] = true;
-          if (s.counts[p] !== 1) warn.push(`${L[p]} called uno with ${s.counts[p]} cards`);
-        } else if (t.suffix === '!u') {
-          ev.push({t: 'caught', p, n: 2});
-          said.push(`${L[p]} forgot to call uno, got caught and picks up 2`);
-          s.counts[p] += 2;
+      if (s.winner < 0 && active() === 1) {
+        s.winner = s.out.indexOf(false);
+        ev.push({t: 'win', p: s.winner});
+        said.push(`${L[s.winner]} wins`);
+      }
+    };
+    if (s.winner >= 0) warn.push('The game was already over');
+
+    // Nobody stacked: the player picks up the stack (not written).
+    if (s.pending && (t.draws.length || !canStack(t.cards[0], s.top, rules))) {
+      const v = s.cur, k = s.pending;
+      s.pending = 0;
+      s.counts[v] += k;
+      s.uno[v] = false;
+      ev.push({t: 'take', p: v, n: k});
+      said.push(`${L[v]} picks up ${k}`);
+      mercy();
+      if (!rules.keepTurn && !s.out[v]) said.push(`${L[v]} misses their turn`);
+      if (!rules.keepTurn || s.out[v]) s.cur = step(v);
+    }
+
+    const p = s.cur;
+    const np = t.draws.filter(x => x === 'p').length, nc = t.draws.length - np;
+    if (np) {
+      ev.push({t: 'draw', p, n: np});
+      said.push(np === 1 ? `${L[p]} picks up a card` : `${L[p]} picks up ${np} cards`);
+      s.counts[p] += np;
+      s.uno[p] = false;
+    }
+    if (nc) {
+      ev.push({t: 'creeper', p, n: 3 * nc});
+      said.push(`${L[p]} drew a Creeper and picks up ${3 * nc} more`);
+      s.counts[p] += 3 * nc;
+      s.uno[p] = false;
+    }
+    if (np || nc) mercy();
+    if (!t.cards.length || s.out[p]) {
+      if (t.cards.length) warn.push(`${L[p]} is out, so they can't play`);
+      if (s.winner < 0) s.cur = step(p);
+      steps.push({tok: t, ev, said, warn});
+      snaps.push(snap());
+      continue;
+    }
+
+    const cs = t.cards, c0 = cs[0];
+    if (!s.pending && s.top && !(c0.wild || c0.color === s.top.color || c0.rank === s.top.rank))
+      warn.push(`${c0.code} doesn't match the ${cardName(s.top)} on the pile`);
+    if (cs.some(c => c.rank !== c0.rank)) warn.push('Cards played together are usually all the same number or kind');
+    let skips = 0, flips = 0, again = false, victim = -1;
+    const later = [];
+    for (const c of cs) {
+      c.sn = serial++;
+      s.counts[p] -= 1 + (c.extra || 0);
+      s.top = c;
+      s.pile = [...s.pile, c].slice(-4);
+      if (c.kind === 'skip' || (c.kind === 'rev' && active() === 2)) skips++;
+      else if (c.kind === 'rev') { flips++; s.dir = -s.dir; }
+      else if (c.kind === 'everyone') again = true;
+      else if (c.kind === 'wrevdraw') { if (active() === 2) again = true; else { flips++; s.dir = -s.dir; } }
+      if (c.amount) s.pending += c.amount;
+      if (['swap', 'shuffle', 'roulette', 'discard'].includes(c.kind) || (rules.sevenZero && (c.rank === '7' || c.rank === '0'))) later.push(c);
+    }
+    ev.push({t: 'play', p, cards: cs});
+    said.push(`${L[p]} plays ${cs.map(cardName).join(' and ')}` + (s.pending ? `, so ${s.pending} to pick up` : ''));
+    if (flips % 2) { ev.push({t: 'rev', dir: s.dir}); said.push('Play goes the other way'); }
+    if (s.counts[p] < 0) { warn.push(`${L[p]} has played more cards than they were holding`); s.counts[p] = 0; }
+
+    if (s.counts[p] === 0) {
+      s.winner = p;
+      s.uno[p] = false;
+      ev.push({t: 'win', p});
+      said.push(`${L[p]} wins`);
+    } else {
+      for (const c of later) {
+        if (c.kind === 'discard') {
+          if (c.extra) {
+            ev.push({t: 'discard', p, n: c.extra, color: c.color});
+            said.push(`${L[p]} puts down ${c.extra} more ${NAMES[c.color]} card${c.extra > 1 ? 's' : ''}`);
+          }
+        } else if (c.rank === '7' || c.kind === 'swap') {
+          const q = c.target;
+          if (q == null || q >= n || q === p || s.out[q]) {
+            warn.push(q == null ? `Who did ${L[p]} swap hands with? Write it like ${c.code}>c` : `${L[p]} can't swap hands with ${L[q] || 'that player'}`);
+            continue;
+          }
+          [s.counts[p], s.counts[q]] = [s.counts[q], s.counts[p]];
+          s.uno[p] = s.uno[q] = false;
+          ev.push({t: 'swap', a: p, b: q, counts: [...s.counts]});
+          said.push(`${L[p]} swaps hands with ${L[q]}`);
+        } else if (c.rank === '0') {
+          const next = [...s.counts];
+          for (let i = 0; i < n; i++) if (!s.out[i]) next[step(i)] = s.counts[i];
+          s.counts = next;
+          s.uno = s.uno.map(() => false);
+          ev.push({t: 'pass', counts: [...s.counts]});
+          said.push('Everyone passes their hand to the next player');
+        } else if (c.kind === 'shuffle') {
+          let total = 0;
+          for (let i = 0; i < n; i++) if (!s.out[i]) { total += s.counts[i]; s.counts[i] = 0; }
+          for (let j = 0, q = p; j < total; j++) { q = step(q); s.counts[q]++; }
+          s.uno = s.uno.map(() => false);
+          ev.push({t: 'shuffle', counts: [...s.counts]});
+          said.push('All hands are shuffled together and dealt out again');
+        } else if (c.kind === 'roulette') {
+          victim = step(p);
+          s.counts[victim] += c.took;
+          s.uno[victim] = false;
+          ev.push({t: 'roulette', p: victim, n: c.took});
+          said.push(`${L[victim]} picks ${NAMES[c.color]}, turns over ${c.took} card${c.took > 1 ? 's' : ''} and keeps them`);
         }
-        const k = Math.min(skips, n - 1);
-        if (k) {
-          const who = [];
-          for (let j = 1; j <= k; j++) who.push(mod(p + s.dir * j));
+      }
+      s.uno[p] = false;
+      if (t.suffix === 'u') {
+        ev.push({t: 'uno', p});
+        said.push(`${L[p]} calls uno`);
+        s.uno[p] = true;
+        if (!later.length && s.counts[p] !== 1) warn.push(`${L[p]} called uno with ${s.counts[p]} cards`);
+      } else if (t.suffix === '!u') {
+        ev.push({t: 'caught', p, n: 2});
+        said.push(`${L[p]} forgot to call uno, got caught and picks up 2`);
+        s.counts[p] += 2;
+      }
+      mercy();
+      if (s.winner < 0) {
+        if (again) {
+          const who = L.map((_, i) => i).filter(i => i !== p && !s.out[i]);
           ev.push({t: 'skip', who});
-          said.push(`${who.map(x => L[x]).join(' and ')} ${who.length > 1 ? 'are' : 'is'} skipped`);
+          said.push(cs.some(c => c.kind === 'everyone') ? `Everyone else is skipped, so ${L[p]} goes again` : `${L[who[0]]} is skipped, so ${L[p]} must stack or pick up`);
+          s.cur = s.out[p] ? step(p) : p;
+        } else if (victim >= 0) {
+          said.push(`${L[victim]} misses their turn`);
+          s.cur = step(victim);
+        } else {
+          const k = Math.min(skips, active() - 1);
+          if (k) {
+            const who = [];
+            for (let j = 1; j <= k; j++) who.push(step(p, j));
+            ev.push({t: 'skip', who});
+            said.push(`${who.map(x => L[x]).join(' and ')} ${who.length > 1 ? 'are' : 'is'} skipped`);
+          }
+          s.cur = step(p, 1 + k);
         }
-        s.cur = mod(p + s.dir * (1 + k));
       }
     }
     steps.push({tok: t, ev, said, warn});
     snaps.push(snap());
   }
-  return {steps, snaps, names: [...L]};
+  return {steps, snaps, names: L};
 }
 
-window.Notation = {parseCard, cardName, readMeta, tokenize, decode};
+window.Notation = {NAMES, DECKS, parseCard, cardName, readMeta, rulesText, tokenize, decode};
 }
 </script>
 
 <script>
 {
 const $ = id => document.getElementById(id);
+const {NAMES, DECKS, parseCard, cardName, readMeta, rulesText, tokenize, decode} = window.Notation;
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const DIA = '<span class="dia"><i></i><i></i><i></i><i></i></span>';
+const BACK = `<div class="card back">${DIA}</div>`;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rot = c => ((c.sn || 0) * 53 % 17) - 8;
+const PLAYER_OPTS = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<option value="${k}">${k}</option>`).join('');
+
+function cardHTML(c, attrs = '') {
+  if (!c) return '<div class="card empty"></div>';
+  const f = c.face, sz = f.length >= 3 ? ' class="s3"' : f.length === 2 ? ' class="s2"' : '';
+  const mid = c.kind === 'wild' ? DIA : `<b${sz}>${esc(f)}</b>`;
+  return `<div class="card k-${c.color}${c.wild ? ' w' : ''}" ${attrs}><span class="ci" aria-hidden="true">${esc(f)}</span>${mid}<span class="ci z" aria-hidden="true">${esc(f)}</span></div>`;
+}
+
+for (const el of document.querySelectorAll('.k .cards')) {
+  el.innerHTML = el.dataset.c.split(' ').map(x => x === 'p' || x === 'c' ? BACK : cardHTML(parseCard(x))).join('');
+}
+
+/* ---------------- shared dialog ---------------- */
+const dlg = $('dlg'), dlgNum = $('dlgnum'), dlgOk = $('dlgok');
+function ask(o) {
+  return new Promise(done => {
+    const sel = {color: o.color ? null : '', player: o.player ? null : -1};
+    $('dlgt').textContent = o.title;
+    $('dlgc').hidden = !o.color;
+    $('dlgp').hidden = !o.player;
+    $('dlgn').hidden = !o.num;
+    if (o.color) {
+      $('dlgcl').textContent = o.colorLabel || 'Colour';
+      $('dlgco').innerHTML = 'rygb'.split('').map(c => `<button type="button" class="k-${c}" data-c="${c}" aria-pressed="false">${NAMES[c][0].toUpperCase() + NAMES[c].slice(1)}</button>`).join('');
+    }
+    if (o.player) {
+      $('dlgpl').textContent = o.playerLabel || 'Player';
+      $('dlgpo').innerHTML = o.player.map(([i, name]) => `<button type="button" class="pl" data-p="${i}" aria-pressed="false">${esc(name)}</button>`).join('');
+    }
+    if (o.num) {
+      $('dlgnl').textContent = o.num.label;
+      dlgNum.min = o.num.min;
+      dlgNum.value = o.num.value;
+    }
+    const count = !!o.color + !!o.player + !!o.num;
+    const quick = count === 1 && !o.num;
+    const ready = () => sel.color !== null && sel.player !== null;
+    dlgOk.hidden = quick;
+    dlgOk.disabled = !ready();
+    const onClick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.d) { dlgNum.value = Math.max(+dlgNum.min || 0, (+dlgNum.value || 0) + +b.dataset.d); return; }
+      if (b.dataset.c) { sel.color = b.dataset.c; $('dlgco').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+      else if (b.dataset.p) { sel.player = +b.dataset.p; $('dlgpo').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+      else return;
+      dlgOk.disabled = !ready();
+      if (quick) dlg.close('ok');
+    };
+    dlg.addEventListener('click', onClick);
+    dlg.addEventListener('close', () => {
+      dlg.removeEventListener('click', onClick);
+      const ok = dlg.returnValue === 'ok' && ready();
+      done(ok ? {color: sel.color, player: sel.player, num: o.num ? Math.max(o.num.min, Math.round(+dlgNum.value || 0)) : 0} : null);
+    }, {once: true});
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
+/* ---------------- recorder ---------------- */
+const DIGITS = '0123456789'.split('');
+const PADS = {
+  'classic': {colored: [...DIGITS, 's', 'r', '+2'], wilds: ['w', 'w+4', 'ws', 'wx']},
+  'no-mercy': {colored: [...DIGITS, 's', 'r', '+2', '+4', 'd', 'e'], wilds: ['wr+4', 'w+6', 'w+10', 'wc']},
+  'minecraft': {colored: [...DIGITS, 's', 'r', '+2'], wilds: ['w', 'w+4'], creeper: true},
+};
+const WFACE = {w: '', 'w+4': '+4', ws: '⇅', wx: '✲', 'wr+4': '⇄4', 'w+6': '+6', 'w+10': '+10', wc: '◎'};
+const LABEL = {s: 'skip', r: 'reverse', d: 'discard all', e: 'skip all', w: 'wild', 'w+4': 'wild +4', ws: 'swap hands', wx: 'shuffle hands', 'wr+4': 'reverse +4', 'w+6': 'wild +6', 'w+10': 'wild +10', wc: 'roulette'};
+const SAMPLE = '# deck no-mercy, players 4, first card g3, rules: stack-up keep-turn 7-0 mercy-25\ng5 g+2 g+4 w+6y y7>c ye y0 (p p y2) yd3 wc4b b2';
+const REC_KEY = 'card-transcript-recorder-v1';
+const R = {text: SAMPLE, color: 'b', builder: {draws: [], cards: [], group: false}};
+const rtext = $('rtext'), rdeck = $('rdeck'), rplayers = $('rplayers'), rstack = $('rstack'), rkeep = $('rkeep'), r70 = $('r70'), rmercy = $('rmercy');
+rplayers.innerHTML = PLAYER_OPTS;
+
+function recMeta() {
+  const m = readMeta(R.text);
+  const deck = DECKS[m.deck] ? m.deck : 'classic';
+  return {deck, players: Math.min(10, Math.max(2, m.players || 3)), start: m.start && m.start !== 'none' ? m.start : '',
+    startSet: !!m.start, rules: {...DECKS[deck].rules, ...(m.rules || {})}};
+}
+
+function setHeader(m) {
+  const line = `# deck ${m.deck}, players ${m.players}` + (m.startSet ? `, first card ${m.start || 'none'}` : '') + `, rules: ${rulesText(m.rules)}`;
+  const lines = R.text.split('\n');
+  if (lines[0].trim().startsWith('#')) lines[0] = line; else lines.unshift(line);
+  R.text = lines.join('\n');
+}
+
+function recDecode() {
+  const m = recMeta(), {toks, err} = tokenize(R.text);
+  const d = decode(toks, m.players, m.start, m.rules);
+  return {m, toks, err, d, st: d.snaps[d.snaps.length - 1]};
+}
+
+function appendToken(tok) {
+  const t = R.text.replace(/\s+$/, '');
+  if (!t) { R.text = tok; return; }
+  R.text = t + (t.split('\n').pop().trim().startsWith('#') ? '\n' : ' ') + tok;
+}
+
+function rebuild(toks) {
+  const head = R.text.split('\n')[0];
+  R.text = (head.trim().startsWith('#') ? head + '\n' : '') + toks.map(t => t.text).join(' ');
+}
+
+function nextOf(st, p) {
+  const n = st.counts.length;
+  let q = p, g = 0;
+  do { q = (q + st.dir + n) % n; } while (st.out[q] && ++g < n);
+  return q;
+}
+
+function recRefresh(follow) {
+  const {m, toks, err, d, st} = recDecode(), L = d.names, b = R.builder;
+  if (follow && st.top) R.color = st.top.color;
+  for (const [el, v] of [[rdeck, m.deck], [rplayers, m.players], [rstack, m.rules.stack || 'off'], [rkeep, m.rules.keepTurn ? 'keep' : 'lose']])
+    if (document.activeElement !== el) el.value = v;
+  r70.checked = !!m.rules.sevenZero;
+  rmercy.checked = !!m.rules.mercy;
+
+  $('rstatus').textContent = !m.startSet ? 'Tap the first card turned over'
+    : st.winner >= 0 ? `${L[st.winner]} wins!`
+    : st.pending ? `${L[st.cur]} must stack or pick up ${st.pending}`
+    : `${L[st.cur]}’s turn`;
+  if (m.startSet && st.winner < 0) $('rstatus').insertAdjacentHTML('beforeend', `<svg class="rdir${st.dir < 0 ? ' dir ccw' : ' dir'}" viewBox="0 0 24 24" role="img" aria-label="${st.dir < 0 ? 'counter-clockwise' : 'clockwise'}"><path d="M12 4A8 8 0 1 1 5.07 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M1.3 9.4 5.1 8l.7 3.9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+  const np = b.draws.filter(x => x === 'p').length, nc = b.draws.length - np, parts = [];
+  if (np) parts.push(`picked up ${np}`);
+  if (nc) parts.push(`drew a Creeper${nc > 1 ? ' ×' + nc : ''}`);
+  if (b.group) parts.push('playing together' + (b.cards.length ? ': ' + b.cards.join(' ') : ', tap the cards then Done'));
+  $('rbuild').textContent = parts.length ? `${L[st.cur]}: ${parts.join(', ')}`
+    : !m.startSet ? 'Check the deck and players in Game setup, then tap the card turned over at the start.'
+    : st.winner >= 0 ? 'Press Watch replay to see the game.'
+    : st.pending && m.rules.keepTurn ? 'If they don’t stack, just tap the card they play after picking up.'
+    : 'Tap the card they play, or Pick up.';
+  const last = d.steps[d.steps.length - 1];
+  $('rlast').textContent = last ? `Last: ${last.said.join('. ')}` : '';
+  $('rwarn').textContent = err ? `${err.msg}. Fix it in the transcript.` : last && last.warn.length ? 'Check: ' + last.warn.join('; ') : '';
+
+  $('rseats').innerHTML = L.map((x, i) => {
+    const cls = st.out[i] ? ' out' : st.winner === i ? ' win' : st.winner < 0 && st.cur === i && m.startSet ? ' on' : '';
+    const flag = st.out[i] ? 'out' : st.winner === i ? 'wins' : st.uno[i] && st.counts[i] === 1 ? 'uno' : '';
+    return `<span class="tag${cls}${flag ? ' uno' : ''}" aria-label="Player ${x}, ${st.counts[i]} cards"><span class="nm">${x}</span>${st.counts[i]}${flag ? `<span class="flag">${flag}</span>` : ''}</span>`;
+  }).join('');
+
+  const pile = $('rpile');
+  pile.querySelectorAll('.card').forEach(el => el.remove());
+  pile.insertAdjacentHTML('afterbegin', cardHTML(st.top));
+  pile.style.setProperty('--ring', st.top ? `var(--${st.top.color})` : 'transparent');
+  $('rpend').hidden = !st.pending;
+  $('rpend').textContent = st.pending ? `+${st.pending}` : '';
+
+  const pad = PADS[m.deck];
+  $('rtabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === R.color));
+  $('rpad').innerHTML = pad.colored.map(k => {
+    const c = parseCard(R.color + k);
+    return `<button class="cb" data-k="${esc(k)}" aria-label="${esc(cardName(c))}">${cardHTML(c)}${LABEL[k] ? `<span>${LABEL[k]}</span>` : ''}</button>`;
+  }).join('');
+  $('rwild').innerHTML = pad.wilds.map(k => `<button class="cb" data-k="${esc(k)}" aria-label="${LABEL[k]}">${cardHTML({kind: k === 'w' ? 'wild' : 'x', color: 'n', wild: true, face: WFACE[k]})}<span>${LABEL[k]}</span></button>`).join('');
+
+  $('b-creeper').hidden = !pad.creeper;
+  const lt = toks[toks.length - 1], canCall = !!(lt && lt.cards.length) && !b.draws.length && !b.cards.length;
+  $('b-uno').disabled = $('b-caught').disabled = !canCall;
+  $('b-uno').setAttribute('aria-pressed', !!(canCall && lt.suffix === 'u'));
+  $('b-caught').setAttribute('aria-pressed', !!(canCall && lt.suffix === '!u'));
+  $('b-done').disabled = !(b.draws.length || b.cards.length);
+  $('b-together').setAttribute('aria-pressed', b.group);
+  $('b-pick').disabled = !m.startSet;
+  if (document.activeElement !== rtext) rtext.value = R.text;
+  $('rerr').textContent = err ? `Move ${err.at + 1}: ${err.msg}.` : '';
+  $('rsample').hidden = R.text !== SAMPLE;
+}
+
+function saveRec() {
+  try { localStorage.setItem(REC_KEY, JSON.stringify({text: R.text, color: R.color})); } catch (e) {}
+}
+
+function commit(items) {
+  appendToken(items.length === 1 ? items[0] : '(' + items.join(' ') + ')');
+  R.builder = {draws: [], cards: [], group: false};
+  recRefresh(true);
+  saveRec();
+}
+
+async function buildCode(kind) {
+  const {m, d, st} = recDecode(), L = d.names, c = R.color, me = L[st.cur], forStart = !m.startSet;
+  const others = L.map((x, i) => [i, x]).filter(([i]) => i !== st.cur && !st.out[i]);
+  if (!kind.startsWith('w')) {
+    if (!forStart && kind === '7' && m.rules.sevenZero) {
+      const a = await ask({title: `${me} played a 7. Who did they swap hands with?`, player: others, playerLabel: 'Swapped with'});
+      return a && `${c}7>${L[a.player].toLowerCase()}`;
+    }
+    if (!forStart && kind === 'd') {
+      const a = await ask({title: `${NAMES[c][0].toUpperCase() + NAMES[c].slice(1)} discard all`, num: {label: `Other ${NAMES[c]} cards ${me} put down with it`, min: 0, value: 0}});
+      return a && `${c}d${a.num || ''}`;
+    }
+    return c + kind;
+  }
+  const o = {title: `${LABEL[kind][0].toUpperCase() + LABEL[kind].slice(1)}: which colour?`, color: true};
+  if (kind === 'ws' && !forStart) Object.assign(o, {title: 'Swap hands', colorLabel: 'Colour chosen', player: others, playerLabel: 'Swapped with'});
+  if (kind === 'wc' && !forStart) {
+    const nx = L[nextOf(st, st.cur)];
+    Object.assign(o, {title: 'Colour roulette', colorLabel: `Colour ${nx} picked`, num: {label: `Cards ${nx} turned over`, min: 1, value: 1}});
+  }
+  const a = await ask(o);
+  if (!a) return null;
+  if (kind === 'w') return 'w' + a.color;
+  if (kind === 'ws') return forStart ? 'ws' + a.color : `ws${a.color}>${L[a.player].toLowerCase()}`;
+  if (kind === 'wx') return 'wx' + a.color;
+  if (kind === 'wc') return `wc${forStart ? 0 : a.num}${a.color}`;
+  return kind + a.color;
+}
+
+let asking = false;
+async function tapCard(kind) {
+  if (asking) return;
+  asking = true;
+  const code = await buildCode(kind);
+  asking = false;
+  if (!code) return;
+  const m = recMeta();
+  if (!m.startSet) {
+    Object.assign(m, {start: code, startSet: true});
+    setHeader(m);
+    R.color = parseCard(code).color;
+    recRefresh();
+    saveRec();
+    return;
+  }
+  if (R.builder.group) { R.builder.cards.push(code); recRefresh(); return; }
+  commit([...R.builder.draws, code]);
+}
+
+function setSuffix(sfx) {
+  const {toks, err} = tokenize(R.text), lt = toks[toks.length - 1];
+  if (err || !lt || !lt.cards.length) return;
+  const base = lt.suffix ? lt.text.slice(0, -lt.suffix.length) : lt.text;
+  lt.text = base + (lt.suffix === sfx ? '' : sfx);
+  rebuild(toks);
+  recRefresh();
+  saveRec();
+}
+
+function undo() {
+  const b = R.builder;
+  if (b.cards.length) b.cards.pop();
+  else if (b.draws.length) b.draws.pop();
+  else if (b.group) b.group = false;
+  else {
+    const {toks, err} = tokenize(R.text);
+    if (err) { $('rerr').textContent = 'Fix the transcript before undoing.'; return; }
+    if (toks.length) { toks.pop(); rebuild(toks); }
+    else { const m = recMeta(); if (m.startSet) { Object.assign(m, {start: '', startSet: false}); setHeader(m); } }
+  }
+  recRefresh(true);
+  saveRec();
+}
+
+function changeSetup(fn) {
+  const m = recMeta();
+  fn(m);
+  setHeader(m);
+  recRefresh();
+  saveRec();
+}
+
+$('rpad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) tapCard(b.dataset.k); });
+$('rwild').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) tapCard(b.dataset.k); });
+$('rtabs').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { R.color = b.dataset.c; recRefresh(); } });
+$('b-pick').addEventListener('click', () => { R.builder.draws.push('p'); recRefresh(); });
+$('b-creeper').addEventListener('click', () => { R.builder.draws.push('c'); recRefresh(); });
+$('b-together').addEventListener('click', () => {
+  const b = R.builder;
+  if (b.group && b.cards.length) commit([...b.draws, ...b.cards]);
+  else { b.group = !b.group; recRefresh(); }
+});
+$('b-done').addEventListener('click', () => { const b = R.builder; if (b.draws.length || b.cards.length) commit([...b.draws, ...b.cards]); });
+$('b-uno').addEventListener('click', () => setSuffix('u'));
+$('b-caught').addEventListener('click', () => setSuffix('!u'));
+$('b-undo').addEventListener('click', undo);
+rdeck.addEventListener('change', () => changeSetup(m => { m.deck = rdeck.value; m.rules = {...DECKS[m.deck].rules}; }));
+rplayers.addEventListener('change', () => changeSetup(m => { m.players = +rplayers.value; }));
+rstack.addEventListener('change', () => changeSetup(m => { m.rules.stack = rstack.value === 'off' ? false : rstack.value; }));
+rkeep.addEventListener('change', () => changeSetup(m => { m.rules.keepTurn = rkeep.value === 'keep'; }));
+r70.addEventListener('change', () => changeSetup(m => { m.rules.sevenZero = r70.checked; }));
+rmercy.addEventListener('change', () => changeSetup(m => { m.rules.mercy = rmercy.checked ? 25 : 0; }));
+let rtimer;
+rtext.addEventListener('input', () => { R.text = rtext.value; clearTimeout(rtimer); rtimer = setTimeout(() => { recRefresh(); saveRec(); }, 250); });
+$('b-new').addEventListener('click', async () => {
+  if (R.text !== SAMPLE && /\S/.test(R.text.split('\n').filter(l => !l.trim().startsWith('#')).join(''))) {
+    const a = await ask({title: 'Start a new game? This clears the transcript. Copy it first if you want to keep it.'});
+    if (!a) return;
+  }
+  const m = recMeta();
+  R.text = '';
+  Object.assign(m, {start: '', startSet: false});
+  setHeader(m);
+  R.builder = {draws: [], cards: [], group: false};
+  $('setup').open = true;
+  recRefresh();
+  saveRec();
+});
+$('b-copy').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(R.text); b.textContent = 'Copied'; } catch (x) { b.textContent = 'Select the text to copy'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+});
+$('b-watch').addEventListener('click', () => {
+  tx.value = R.text;
+  location.hash = 'watch';
+  load(true);
+  go(0);
+  play();
+});
+
+/* ---------------- watch ---------------- */
 const stage = $('stage'), seatsEl = $('seats'), pileEl = $('pile'), deckEl = $('deck'), pendEl = $('pend'),
   dirEl = $('dir'), statusEl = $('status'), chipsEl = $('chips'), logEl = $('log'), errEl = $('err'),
-  tx = $('tx'), np = $('np'), startIn = $('start'), preset = $('preset'), speedSel = $('speed'), playBtn = $('play');
-const {parseCard, readMeta, tokenize, decode} = window.Notation;
+  tx = $('tx'), np = $('np'), startIn = $('start'), wdeck = $('wdeck'), preset = $('preset'), speedSel = $('speed'), playBtn = $('play');
 const KEY = 'card-transcript-player-v1';
 const PRESETS = [
   '# players 3, first card r3\nr5 r+2 r+2 r4 (y4 g4) gs g7 gr wb p (p b6) b1!u b9 (g9 y9) y+2 y5 y8u ysu wg',
   '# players 3, first card g0\n(gs ys) y5 wr r+2 (r7 g7) g+2 w+4b b0 wr p (r4 g4) p y4 y+2 y8 (b8 g8) p r8 (p r3 b3) b9 (b5 r5) p b5 w+4r p (p r5) r8u p (p r+2) r1 p y1 (p r1) (p w+4b) b9 bs!u (b2 y2) y1 y9 (y6 b6) b7u (b6 g6 y6) y3 (p y7)u y9 p (p yr) p (br br) p b4 b4 p (bs rs) p p r2 (b2 g2)',
   '# players 4, first card r9\nr7 r2 w+4y y2 (y1 r1) r7 rs p rr gr g1 g4 wy (y5 b5) p p b7 p (p b1) p (b8 y8) (y6 y6)u (y+2 y+2) (ys gs) g8u (g9 y9) y2 p (p b2) b0 br w+4g g6 g0u (p g4) g2 wy (p yr)!u (y8 r8)u p r3 r0 p p r+2 r6 (p b6) b2 p (p r2) p (p r4) (rs ys)u y1 y9',
-  '# players 2, first card r8\ny8 b8 b1 wg w+4b (b9 g9) wb p b4 p b7u g7 y7'
+  '# players 2, first card r8\ny8 b8 b1 wg w+4b (b9 g9) wb p b4 p b7u g7 y7',
+  SAMPLE
 ];
-const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const DIA = '<span class="dia"><i></i><i></i><i></i><i></i></span>';
-const BACK = `<div class="card back">${DIA}</div>`;
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+np.innerHTML = PLAYER_OPTS;
 const speed = () => +speedSel.value || 1;
 const dur = ms => reduce.matches ? 0 : ms / speed();
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const rot = c => ((c.sn || 0) * 53 % 17) - 8;
 
-function cardHTML(c, attrs = '') {
-  if (!c) return '<div class="card empty"></div>';
-  const mid = c.kind === 'wild' ? DIA : `<b>${esc(c.face)}</b>`;
-  return `<div class="card k-${c.color}${c.wild ? ' w' : ''}" ${attrs}><span class="ci" aria-hidden="true">${esc(c.face)}</span>${mid}<span class="ci z" aria-hidden="true">${esc(c.face)}</span></div>`;
-}
-
-np.innerHTML = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<option value="${k}">${k}</option>`).join('');
-for (const el of document.querySelectorAll('.k .cards')) {
-  const c = el.dataset.c;
-  el.innerHTML = c.split(' ').map(x => x === 'p' ? BACK : cardHTML(parseCard(x))).join('');
-}
-
-let steps = [], snaps = [], names = [], seatEls = [], pos = 0, runId = 0, playing = false, tokErr = null, busy = -1;
+let steps = [], snaps = [], names = [], seatEls = [], pos = 0, runId = 0, playing = false, busy = -1;
 
 function buildSeats(n) {
   seatsEl.innerHTML = names.map((L, i) => {
@@ -449,12 +1041,13 @@ function render(st, live = true) {
   seatEls.forEach((el, i) => {
     const c = st.counts[i];
     el.querySelector('.ct').textContent = c;
-    el.querySelector('.fan').innerHTML = '<i></i>'.repeat(Math.min(c, 12));
+    el.querySelector('.fan').innerHTML = st.out[i] ? '' : '<i></i>'.repeat(Math.min(c, 12));
     el.classList.toggle('on', st.winner < 0 && st.cur === i);
     el.classList.toggle('win', st.winner === i);
+    el.classList.toggle('out', st.out[i]);
     el.classList.toggle('uno', st.uno[i] && c === 1);
-    el.querySelector('.flag').textContent = st.winner === i ? 'wins' : 'uno';
-    el.setAttribute('aria-label', `Player ${names[i]}, ${c} card${c === 1 ? '' : 's'}`);
+    el.querySelector('.flag').textContent = st.out[i] ? 'out' : st.winner === i ? 'wins' : 'uno';
+    el.setAttribute('aria-label', `Player ${names[i]}, ${c} card${c === 1 ? '' : 's'}${st.out[i] ? ', out' : ''}`);
   });
   pileEl.innerHTML = st.pile.length ? st.pile.map(c => cardHTML(c, `style="--rot:${rot(c)}deg"`)).join('') : cardHTML(null);
   pileEl.style.setProperty('--ring', st.top ? `var(--${st.top.color})` : 'transparent');
@@ -463,19 +1056,13 @@ function render(st, live = true) {
   dirEl.classList.toggle('ccw', st.dir < 0);
   dirEl.setAttribute('aria-label', st.dir < 0 ? 'Play goes counter-clockwise' : 'Play goes clockwise');
   if (!live) return;
-  let main = !steps.length ? 'Paste a transcript to start'
+  const main = !steps.length ? 'Paste a transcript to start'
     : st.winner >= 0 ? `${names[st.winner]} wins`
     : st.pending ? `${names[st.cur]} must stack or pick up ${st.pending}`
     : `${names[st.cur]} to play`;
   statusEl.innerHTML = `${esc(main)} <span>· move ${pos} of ${steps.length}</span>`;
-  [...chipsEl.children].forEach((ch, k) => {
-    ch.classList.toggle('done', k < pos - 1);
-    ch.classList.toggle('cur', k === pos - 1);
-  });
-  [...logEl.children].forEach((li, k) => {
-    li.classList.toggle('done', k < pos);
-    li.classList.toggle('cur', k === pos - 1);
-  });
+  [...chipsEl.children].forEach((ch, k) => { ch.classList.toggle('done', k < pos - 1); ch.classList.toggle('cur', k === pos - 1); });
+  [...logEl.children].forEach((li, k) => { li.classList.toggle('done', k < pos); li.classList.toggle('cur', k === pos - 1); });
   const li = logEl.children[pos - 1], ch = chipsEl.children[Math.max(0, pos - 1)];
   logEl.scrollTop = li ? li.offsetTop - logEl.clientHeight / 2 + li.offsetHeight / 2 : 0;
   if (ch) chipsEl.scrollTop = ch.offsetTop - chipsEl.offsetTop - chipsEl.clientHeight / 2;
@@ -517,23 +1104,28 @@ function pop(el, text, cls) {
     .finished.then(() => b.remove(), () => b.remove());
 }
 
-const copySnap = s => ({...s, counts: [...s.counts], uno: [...s.uno], pile: [...s.pile]});
+const copySnap = s => ({...s, counts: [...s.counts], out: [...s.out], uno: [...s.uno], pile: [...s.pile]});
+
+async function backs(p, n, alive) {
+  const flying = [];
+  for (let j = 0; j < Math.min(n, 12); j++) {
+    flying.push(fly(BACK, deckEl, seatEls[p], 1, .4, 0));
+    await wait(dur(n > 6 ? 60 : 110));
+    if (!alive()) return false;
+  }
+  await Promise.all(flying);
+  return alive();
+}
 
 async function animateStep(k, id) {
   const w = copySnap(snaps[k]), alive = () => id === runId;
   for (const e of steps[k].ev) {
     if (!alive()) return;
-    if (e.t === 'take' || e.t === 'draw') {
+    if (e.t === 'take' || e.t === 'draw' || e.t === 'creeper' || e.t === 'roulette') {
       w.cur = e.p;
       render(w, false);
-      if (e.t === 'take') pop(seatEls[e.p], `+${e.n}`, 'hot');
-      const flying = [];
-      for (let j = 0; j < e.n; j++) {
-        flying.push(fly(BACK, deckEl, seatEls[e.p], 1, .4, 0));
-        await wait(dur(110));
-        if (!alive()) return;
-      }
-      await Promise.all(flying);
+      if (e.t !== 'draw') pop(seatEls[e.p], e.t === 'creeper' ? `Creeper! +${e.n}` : `+${e.n}`, 'hot');
+      if (!await backs(e.p, e.n, alive)) return;
       w.counts[e.p] += e.n;
       w.uno[e.p] = false;
       if (e.t === 'take') w.pending = 0;
@@ -552,6 +1144,14 @@ async function animateStep(k, id) {
         render(w, false);
         await wait(dur(70));
       }
+    } else if (e.t === 'discard') {
+      pop(seatEls[e.p], `discards ${e.n} more`, 'cool');
+      for (let j = 0; j < e.n; j++) {
+        await fly(cardHTML({kind: 'num', color: e.color, face: ''}), seatEls[e.p], pileEl, .5, 1, (j * 37 % 15) - 7);
+        if (!alive()) return;
+        w.counts[e.p]--;
+        render(w, false);
+      }
     } else if (e.t === 'rev') {
       w.dir = e.dir;
       render(w, false);
@@ -560,6 +1160,14 @@ async function animateStep(k, id) {
     } else if (e.t === 'skip') {
       e.who.forEach(x => pop(seatEls[x], 'skipped', 'cool'));
       await wait(dur(600));
+    } else if (e.t === 'swap' || e.t === 'pass' || e.t === 'shuffle') {
+      if (e.t === 'swap') { pop(seatEls[e.a], 'swap hands', 'cool'); pop(seatEls[e.b], 'swap hands', 'cool'); }
+      else pop(dirEl, e.t === 'pass' ? 'pass hands on' : 'shuffle hands', 'cool');
+      await wait(dur(450));
+      w.counts = [...e.counts];
+      w.uno = w.uno.map(() => false);
+      render(w, false);
+      await wait(dur(400));
     } else if (e.t === 'uno') {
       w.uno[e.p] = true;
       render(w, false);
@@ -568,9 +1176,14 @@ async function animateStep(k, id) {
     } else if (e.t === 'caught') {
       pop(seatEls[e.p], 'caught! +2', 'hot');
       await wait(dur(300));
-      await Promise.all([fly(BACK, deckEl, seatEls[e.p], 1, .4, 0), wait(dur(110)).then(() => fly(BACK, deckEl, seatEls[e.p], 1, .4, 0))]);
+      if (!await backs(e.p, e.n, alive)) return;
       w.counts[e.p] += e.n;
       render(w, false);
+    } else if (e.t === 'out') {
+      w.out[e.p] = true;
+      render(w, false);
+      pop(seatEls[e.p], 'out!', 'hot');
+      await wait(dur(700));
     } else if (e.t === 'win') {
       w.winner = e.p;
       render(w, false);
@@ -636,16 +1249,17 @@ function next() {
 }
 
 function load(fromText) {
+  const meta = readMeta(tx.value);
   if (fromText) {
-    const meta = readMeta(tx.value);
     if (meta.players >= 2 && meta.players <= 10) np.value = meta.players;
-    if (meta.start) startIn.value = meta.start;
+    startIn.value = meta.start && meta.start !== 'none' ? meta.start : meta.start === 'none' ? '' : startIn.value;
+    if (meta.deck) wdeck.value = meta.deck;
   }
   const n = +np.value || 3;
   const startCode = startIn.value.trim().toLowerCase();
+  const rules = {...DECKS[wdeck.value].rules, ...(meta.rules || {})};
   const {toks, err} = tokenize(tx.value);
-  tokErr = err;
-  ({steps, snaps, names} = decode(toks, n, startCode));
+  ({steps, snaps, names} = decode(toks, n, startCode, rules));
   buildSeats(n);
   const msgs = [];
   if (startCode && !parseCard(startCode)) msgs.push(`Can't read the first card "${startCode}".`);
@@ -659,17 +1273,19 @@ function load(fromText) {
 }
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({text: tx.value, players: +np.value, start: startIn.value, pos})); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({text: tx.value, players: +np.value, start: startIn.value, deck: wdeck.value, pos})); } catch (e) {}
 }
 
 let timer;
 tx.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { load(true); go(0); }, 300); });
 np.addEventListener('change', () => { load(false); go(0); });
+wdeck.addEventListener('change', () => { load(false); go(0); });
 startIn.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { load(false); go(0); }, 300); });
 preset.addEventListener('change', () => {
   if (preset.value === '') return;
   tx.value = PRESETS[+preset.value];
   preset.value = '';
+  wdeck.value = 'classic';
   load(true);
   go(0);
   play();
@@ -682,7 +1298,7 @@ $('last').addEventListener('click', () => go(steps.length));
 chipsEl.addEventListener('click', e => { const b = e.target.closest('.chip[data-i]'); if (b) go(+b.dataset.i + 1); });
 logEl.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) go(+li.dataset.i + 1); });
 document.addEventListener('keydown', e => {
-  if (e.target.closest('textarea,input,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('v-watch').hidden || dlg.open || e.target.closest('textarea,input,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); go(pos - 1); }
   else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playBtn.click(); }
@@ -694,15 +1310,31 @@ $('copy').addEventListener('click', async () => {
 });
 addEventListener('resize', () => { if (!playing) render(snaps[pos]); });
 
-function boot(d) {
-  let saved = d && d.text != null ? d : null;
-  if (!saved) { try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
-  tx.value = saved ? saved.text : PRESETS[0];
-  if (saved) { np.value = saved.players || 3; startIn.value = saved.start || ''; }
-  load(!saved);
-  go(saved && saved.pos != null ? saved.pos : Math.min(4, steps.length));
+/* ---------------- views and start-up ---------------- */
+function route() {
+  const v = location.hash === '#watch' ? 'watch' : 'record';
+  $('v-record').hidden = v !== 'record';
+  $('v-watch').hidden = v !== 'watch';
+  for (const x of ['record', 'watch']) {
+    if (x === v) $('t-' + x).setAttribute('aria-current', 'page'); else $('t-' + x).removeAttribute('aria-current');
+  }
+  if (v === 'watch') render(snaps[pos]); else { stopAnim(); setPlaying(false); }
 }
-window.claude?.hot?.snapshot?.(() => ({text: tx.value, players: +np.value, start: startIn.value, pos}));
+addEventListener('hashchange', route);
+
+function boot(d) {
+  let rec = d && d.rec, watch = d && d.watch;
+  if (!rec) { try { rec = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) {} }
+  if (!watch) { try { watch = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
+  if (rec && typeof rec.text === 'string') { R.text = rec.text; R.color = rec.color || R.color; if (rec.builder) R.builder = rec.builder; }
+  recRefresh();
+  tx.value = watch ? watch.text : PRESETS[0];
+  if (watch) { np.value = watch.players || 3; startIn.value = watch.start || ''; wdeck.value = DECKS[watch.deck] ? watch.deck : 'classic'; }
+  load(!watch);
+  go(watch && watch.pos != null ? watch.pos : Math.min(4, steps.length));
+  route();
+}
+window.claude?.hot?.snapshot?.(() => ({rec: {text: R.text, color: R.color, builder: R.builder}, watch: {text: tx.value, players: +np.value, start: startIn.value, deck: wdeck.value, pos}}));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>
