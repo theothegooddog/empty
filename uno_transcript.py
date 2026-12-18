@@ -19,15 +19,16 @@ Notation
     b9u             the player calls uno
     b1!u            someone calls uno on them first, so they pick up 2
     A space means it's the next player's turn. Pick-ups from +2 and +4 are not
-    written: the player who takes them loses their turn, like a skip.
+    written: the player who takes them picks them up and then has their turn
+    as normal. In "r+2 r+2 r4", A picks up 4 and then plays r4.
 
 House rules the generator plays by
     - +2 can be stacked on +2, and wild +4 on either; +2 can't go on a wild +4.
     - If you can't play, you pick up one card. If it fits, you usually play it
       straight away, written (p r1); if not, your turn ends, written p.
     - Several cards of the same number or kind can go down together in brackets.
-    - A player who takes a pick-up stack is never followed by a +2 or +4 that
-      could have stacked on it, because the transcript would read it as a stack.
+    - A +2 or +4 written straight after another is always a stack, so a player
+      who has just picked up a stack doesn't then play one that could stack.
 
 The first line printed is a comment giving the number of players and the first
 card turned over. The --explain table is printed as comments too, so the whole
@@ -167,13 +168,12 @@ class Game:
             self.draw(who, k)
             self.pending = 0
             self.just_took = True
-            self.row("", who, f"picks up {k} and loses their turn (not written)")
-            self.advance()
-            return
+            self.row("", who, f"picks up {k} (not written), then has their turn")
+            # No return: the same player now has a normal turn.
 
         options = [c for c in hand if self.playable(c)]
         if self.just_took:
-            # The reader would take a pick-up card here as the stack carrying on.
+            # Written straight after a pick-up card, this would read as a stack.
             options = [c for c in options if not can_stack(c, self.top)]
         if not options:
             who = self.cur

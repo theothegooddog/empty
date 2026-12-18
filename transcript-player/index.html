@@ -191,7 +191,7 @@ pre{background:var(--panel);border:2px solid var(--line);border-radius:12px;padd
     <div class="k"><span class="cards" data-c="r5"></span><p><code>r5</code> A number card: colour letter, then the number. <code>r y g b</code> are red, yellow, green and blue.</p></div>
     <div class="k"><span class="cards" data-c="rs"></span><p><code>rs</code> Skip. The next player misses their turn.</p></div>
     <div class="k"><span class="cards" data-c="rr"></span><p><code>rr</code> Reverse. Play goes the other way; with 2 players it works like a skip.</p></div>
-    <div class="k"><span class="cards" data-c="r+2"></span><p><code>r+2</code> Pick up 2. The next player stacks another or takes them. Taking them isn't written: that player just loses their turn.</p></div>
+    <div class="k"><span class="cards" data-c="r+2"></span><p><code>r+2</code> Pick up 2. The next player stacks another or picks them up. Picking up isn't written: they pick up, then have their turn, so in <code>r+2 r+2 r4</code> A picks up 4 and plays r4.</p></div>
     <div class="k"><span class="cards" data-c="wr"></span><p><code>wr</code> Wild, changed to red. <code>wy wg wb</code> for the other colours.</p></div>
     <div class="k"><span class="cards" data-c="w+4r"></span><p><code>w+4r</code> Wild pick up 4, changed to red.</p></div>
     <div class="k"><span class="cards" data-c="p"></span><p><code>p</code> Picks up a card and can't play it.</p></div>
@@ -327,27 +327,21 @@ function decode(toks, n, startCode) {
   for (const t of toks) {
     const ev = [], said = [], warn = [];
     if (s.winner >= 0) warn.push('The game was already over');
-    let tookStack = false;
-    if (s.pending) {
-      if (t.pick && !t.cards && t.group && t.pick === s.pending) tookStack = true;
-      else if (t.pick || !canStack(t.cards[0], s.top)) {
-        const v = s.cur;
-        ev.push({t: 'take', p: v, n: s.pending});
-        said.push(`${L[v]} picks up ${s.pending} and misses their turn`);
-        s.counts[v] += s.pending;
-        s.uno[v] = false;
-        s.pending = 0;
-        s.cur = mod(v + s.dir);
-      }
+    // Nobody stacked: the player picks up the stack (not written), then the
+    // move written here is their own turn. So "r+2 r+2 r4" is A picking up 4, then playing r4.
+    if (s.pending && (t.pick || !canStack(t.cards[0], s.top))) {
+      ev.push({t: 'take', p: s.cur, n: s.pending});
+      said.push(`${L[s.cur]} picks up ${s.pending}`);
+      s.counts[s.cur] += s.pending;
+      s.uno[s.cur] = false;
+      s.pending = 0;
     }
     const p = s.cur;
     if (t.pick) {
-      ev.push({t: tookStack ? 'take' : 'draw', p, n: t.pick});
-      said.push(tookStack ? `${L[p]} picks up ${t.pick} and misses their turn`
-        : t.pick === 1 ? `${L[p]} picks up a card` : `${L[p]} picks up ${t.pick} cards`);
+      ev.push({t: 'draw', p, n: t.pick});
+      said.push(t.pick === 1 ? `${L[p]} picks up a card` : `${L[p]} picks up ${t.pick} cards`);
       s.counts[p] += t.pick;
       s.uno[p] = false;
-      if (tookStack) s.pending = 0;
       if (!t.cards) s.cur = mod(p + s.dir);
     }
     if (t.cards) {
@@ -415,10 +409,10 @@ const stage = $('stage'), seatsEl = $('seats'), pileEl = $('pile'), deckEl = $('
 const {parseCard, readMeta, tokenize, decode} = window.Notation;
 const KEY = 'card-transcript-player-v1';
 const PRESETS = [
-  '# players 3, first card r3\nr5 r+2 r+2 r7 (y7 g7) gs g4 gr wb b2 b6 b1!u w+4g (g9 r9)u rs r1',
-  '# players 3, first card g0\n(gs ys) y5 wr r+2 r1 w+4b b5 b6 b0 wr p (r4 g4) g+2 y+2 y8u (b8 g8) r8 r8',
-  '# players 4, first card r9\nr7 r2 w+4y y5 y+2 (y8 b8) b5 p p br (p b1) g1 (r1 y1) y2 (y6 y6) p p y2 y+2 (p w+4g) g6 (g2 b2) p b7 (p wy) p (p yr) rr gr g4 g4 wy (p y7) r7 rs gs ys p (p y1) y9u ys (p bs) b2 p b0 p r0 r+2 r6u r3 g3 (g8 r8) (p rs)u (p r2) p (p r4) r+2 p p p r5 (p r5) p p (p w+4g) (p g8) y8 (p y4) (b4 r4) y4 y3 p g3 y3 y9 p r9 p p r8 p b8!u b6 br b1u w+4g (g6 r6) p p b6 (p b9)u p wg g5 g0',
-  '# players 2, first card r8\ny8 b8 b1 wg w+4b (b7 y7) y6 wbu (b9 g9) p g5 (p g7) (gs ys) p yr!u gr p p p p (g2 b2) (r2 y2) p ys (p y+2) p p p p p p (p y1) r1 r0 r9 r1 rr p r5 (p r9 g9) p (g6 b6) r6 p r4 b4 b+2u y+2 (p y6) (y3 r3) p p p p rr (p r+2) g+2 (p b+2) r+2 (r7 b7) b1 w+4b b8 br p bsu (p b3) g3 g2'
+  '# players 3, first card r3\nr5 r+2 r+2 r4 (y4 g4) gs g7 gr wb p (p b6) b1!u b9 (g9 y9) y+2 y5 y8u ysu wg',
+  '# players 3, first card g0\n(gs ys) y5 wr r+2 (r7 g7) g+2 w+4b b0 wr p (r4 g4) p y4 y+2 y8 (b8 g8) p r8 (p r3 b3) b9 (b5 r5) p b5 w+4r p (p r5) r8u p (p r+2) r1 p y1 (p r1) (p w+4b) b9 bs!u (b2 y2) y1 y9 (y6 b6) b7u (b6 g6 y6) y3 (p y7)u y9 p (p yr) p (br br) p b4 b4 p (bs rs) p p r2 (b2 g2)',
+  '# players 4, first card r9\nr7 r2 w+4y y2 (y1 r1) r7 rs p rr gr g1 g4 wy (y5 b5) p p b7 p (p b1) p (b8 y8) (y6 y6)u (y+2 y+2) (ys gs) g8u (g9 y9) y2 p (p b2) b0 br w+4g g6 g0u (p g4) g2 wy (p yr)!u (y8 r8)u p r3 r0 p p r+2 r6 (p b6) b2 p (p r2) p (p r4) (rs ys)u y1 y9',
+  '# players 2, first card r8\ny8 b8 b1 wg w+4b (b9 g9) wb p b4 p b7u g7 y7'
 ];
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const DIA = '<span class="dia"><i></i><i></i><i></i><i></i></span>';
@@ -532,7 +526,7 @@ async function animateStep(k, id) {
     if (e.t === 'take' || e.t === 'draw') {
       w.cur = e.p;
       render(w, false);
-      if (e.t === 'take') pop(seatEls[e.p], `+${e.n}, turn missed`, 'hot');
+      if (e.t === 'take') pop(seatEls[e.p], `+${e.n}`, 'hot');
       const flying = [];
       for (let j = 0; j < e.n; j++) {
         flying.push(fly(BACK, deckEl, seatEls[e.p], 1, .4, 0));
