@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Card transcript recorder</title>
-<meta name="claude:search" content="A live recorder and animated player for shorthand transcripts of colour-matching card games. While a game is played, tap the cards each player puts down, pick-ups, uno calls and special cards; it writes the transcript and keeps track of whose turn it is and how many cards everyone holds. Works with the classic deck, Show 'Em No Mercy and the Minecraft deck, then replays the game around a card table with flying cards.">
+<meta name="claude:search" content="A live recorder and animated player for shorthand transcripts of colour-matching card games. While a game is played, take a photo of the discard pile after each turn and Claude reads the top card, or tap the cards, pick-ups, uno calls and special cards yourself; it writes the transcript and keeps track of whose turn it is and how many cards everyone holds. Works with the classic deck, Show 'Em No Mercy and the Minecraft deck, then replays the game around a card table with flying cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -102,6 +102,18 @@ textarea{resize:vertical;min-height:120px;line-height:1.5}
 .cb:hover{border-color:var(--mut)}
 .cb span{font-size:13px;color:var(--mut);line-height:1.15;text-align:center}
 .cb .card .ci{display:none}
+.cam{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:14px;padding:10px;border:2px solid var(--line);border-radius:16px;background:var(--panel)}
+.snap{height:52px;display:inline-flex;align-items:center;gap:8px;padding:0 18px;font-size:17px;white-space:nowrap}
+.snap svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.cam.busy .snap{opacity:.5;pointer-events:none}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+#camin:focus-visible+.snap{outline:3px solid var(--b);outline-offset:2px}
+.cam img{width:52px;height:52px;object-fit:cover;border-radius:10px;border:2px solid var(--line)}
+.camsay{flex:1 1 200px;font-size:15px;color:var(--mut)}
+.camsay b{color:var(--ink)}
+.tier{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mut);font-weight:500}
+.tier select{width:auto}
+.camoff{margin-top:10px}
 .setup{background:var(--panel2);border:2px solid var(--line);border-radius:16px;padding:4px 16px}
 .setup summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .setup .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
@@ -118,6 +130,8 @@ dialog form{display:grid;gap:14px}
 .dopts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .dopts button{height:48px;border-radius:12px;border:3px solid transparent;font-weight:700;cursor:pointer;background:var(--c,var(--panel2));color:#fff}
 .dopts .pl{--c:var(--panel2);color:var(--ink);border-color:var(--line)}
+.dopts.one{grid-template-columns:minmax(0,1fr)}
+.dsay{color:var(--mut);font-size:15px}
 .dopts .k-y{color:#2a2000}
 .dopts button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel) inset}
 .stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px}
@@ -186,7 +200,7 @@ pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-
 <header class="band"><div class="wrap head">
   <div>
     <h1>Card transcript recorder</h1>
-    <p class="lede">Tap what each player puts down while you play, then watch the whole game back around the table.</p>
+    <p class="lede">Snap the discard pile after each turn and Claude reads the card, or tap it yourself. Then watch the whole game back around the table.</p>
   </div>
   <nav class="tabs" aria-label="View"><a href="#record" id="t-record">Record live</a><a href="#watch" id="t-watch">Watch</a></nav>
 </div></header>
@@ -222,6 +236,15 @@ pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-
         <div class="rwarn" id="rwarn"></div>
       </div>
     </div>
+    <div class="cam" id="cam" hidden>
+      <input type="file" id="camin" class="vh" accept="image/*" capture="environment">
+      <label class="btn main snap" for="camin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3l1.6-2.2h5.8L16.5 7h3A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>Snap the pile</label>
+      <img id="camimg" alt="Your last photo of the pile" hidden>
+      <p class="camsay" id="camsay" aria-live="polite">After each turn, photograph the discard pile with the top card filling the middle. Claude reads it and writes it down. If they picked up first, press Pick up, then snap.</p>
+      <button class="btn" id="camstop" hidden>Stop</button>
+      <label class="tier" for="camtier" id="camtierl">Reader <select id="camtier"><option value="quick">Fast</option><option value="default">Careful</option></select></label>
+    </div>
+    <p class="note camoff" id="camoff" hidden>Reading cards from photos works when this page is open in Claude. You can still tap the cards.</p>
     <div class="strip" id="rseats" aria-label="Players and their cards"></div>
     <div class="acts">
       <button class="btn" id="b-pick">Pick up</button>
@@ -311,6 +334,7 @@ pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-
 <dialog id="dlg">
   <form method="dialog">
     <h3 id="dlgt"></h3>
+    <p class="dsay" id="dlgs" hidden></p>
     <div class="dgroup" id="dlgc"><span class="lbl" id="dlgcl">Colour</span><div class="dopts" id="dlgco"></div></div>
     <div class="dgroup" id="dlgp"><span class="lbl" id="dlgpl">Player</span><div class="dopts" id="dlgpo"></div></div>
     <div class="dgroup" id="dlgn"><label class="lbl" for="dlgnum" id="dlgnl">How many</label>
@@ -714,6 +738,9 @@ function ask(o) {
   return new Promise(done => {
     const sel = {color: o.color ? null : '', player: o.player ? null : -1};
     $('dlgt').textContent = o.title;
+    $('dlgs').textContent = o.say || '';
+    $('dlgs').hidden = !o.say;
+    $('dlgpo').classList.toggle('one', !!o.wide);
     $('dlgc').hidden = !o.color;
     $('dlgp').hidden = !o.player;
     $('dlgn').hidden = !o.num;
@@ -767,7 +794,7 @@ const WFACE = {w: '', 'w+4': '+4', ws: '⇅', wx: '✲', 'wr+4': '⇄4', 'w+6': 
 const LABEL = {s: 'skip', r: 'reverse', d: 'discard all', e: 'skip all', w: 'wild', 'w+4': 'wild +4', ws: 'swap hands', wx: 'shuffle hands', 'wr+4': 'reverse +4', 'w+6': 'wild +6', 'w+10': 'wild +10', wc: 'roulette'};
 const SAMPLE = '# deck no-mercy, players 4, first card g3, rules: stack-up keep-turn 7-0 mercy-25\ng5 g+2 g+4 w+6y y7>c ye y0 (p p y2) yd3 wc4b b2';
 const REC_KEY = 'card-transcript-recorder-v1';
-const R = {text: SAMPLE, color: 'b', builder: {draws: [], cards: [], group: false}};
+const R = {text: SAMPLE, color: 'b', tier: 'quick', builder: {draws: [], cards: [], group: false}};
 const rtext = $('rtext'), rdeck = $('rdeck'), rplayers = $('rplayers'), rstack = $('rstack'), rkeep = $('rkeep'), r70 = $('r70'), rmercy = $('rmercy');
 rplayers.innerHTML = PLAYER_OPTS;
 
@@ -870,7 +897,7 @@ function recRefresh(follow) {
 }
 
 function saveRec() {
-  try { localStorage.setItem(REC_KEY, JSON.stringify({text: R.text, color: R.color})); } catch (e) {}
+  try { localStorage.setItem(REC_KEY, JSON.stringify({text: R.text, color: R.color, tier: R.tier})); } catch (e) {}
 }
 
 function commit(items) {
@@ -1010,6 +1037,143 @@ $('b-watch').addEventListener('click', () => {
   go(0);
   play();
 });
+
+/* ---------------- camera: Claude reads the top card from a photo ---------------- */
+const camEl = $('cam'), camIn = $('camin'), camSay = $('camsay'), camImg = $('camimg'), camStop = $('camstop'), camTier = $('camtier');
+let sampler = null, camCtl = null, camUrl = '';
+const COLORED_WORDS = {s: 's skip', r: 'r reverse', '+2': '+2 draw two', '+4': '+4 draw four', d: 'd discard all', e: 'e skip everyone'};
+const WILD_WORDS = {w: 'w wild', 'w+4': 'w+4 wild draw four', ws: 'ws wild swap hands', wx: 'wx wild shuffle hands', 'wr+4': 'wr+4 wild reverse draw four', 'w+6': 'w+6 wild draw six', 'w+10': 'w+10 wild draw ten', wc: 'wc wild colour roulette'};
+
+function camPrompt(deck) {
+  const pad = PADS[deck];
+  const wilds = [...new Set(['w', ...pad.wilds])].map(k => WILD_WORDS[k]);
+  const extra = deck === 'minecraft' ? ' The Wild Creeper (TNT) card counts as w.' : deck === 'classic' ? ' A blank customizable wild counts as w.' : '';
+  return `This photo was taken during a game of ${DECKS[deck].name}, an UNO-style colour-matching card game. Find the discard pile: the face-up cards that have been played, usually in the middle of the table. Identify only the card on top of it, the one played most recently. Ignore the face-down draw pile and any cards held in hands.
+
+Give that card as a code:
+- A coloured card is its colour letter (r red, y yellow, g green, b blue) followed by a digit 0-9 for a number card, or one of: ${pad.colored.filter(k => !DIGITS.includes(k)).map(k => COLORED_WORDS[k]).join(', ')}. Examples: r7, y+2, gs, br.
+- A black wild card has no colour letter, even if a colour was chosen: ${wilds.join(', ')}.${extra}
+- none if there is no card or the top card cannot be made out.
+
+Reply with only JSON like {"card":"r7","sure":true,"saw":"red card with a 7"}. Set "sure" to false if the photo is blurry or dark, the top card is partly hidden, or you are choosing between two codes. "saw" is a few words on what the top card looks like.`;
+}
+
+function camMsg(html) { camSay.innerHTML = html; }
+
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    return await new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.85));
+  } catch (e) { return file; }
+}
+
+function camBusy(on) {
+  camEl.classList.toggle('busy', on);
+  camStop.hidden = !on;
+  camIn.disabled = on;
+}
+
+const CAM_OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'];
+function camError(e) {
+  const code = e && e.code;
+  if (code === 'cancelled') return camMsg('Stopped. Snap again or tap the card.');
+  if (CAM_OFF.includes(code)) {
+    sampler = null;
+    camEl.hidden = true;
+    $('camoff').textContent = code === 'not_granted' ? 'Card reading is off because Claude wasn’t allowed for this page. You can still tap the cards.' : 'Card reading isn’t available here. You can still tap the cards.';
+    $('camoff').hidden = false;
+    return;
+  }
+  if (code === 'rate_limited') return camMsg(e.reason === 'usage_limit' ? 'Your Claude usage limit is reached for now. Tap the cards until it resets.' : 'Too many photos at once. Wait a moment, or tap the card.');
+  if (code === 'session_expired') return camMsg('Sign in to Claude again to keep reading photos.');
+  if (code === 'image_rejected') return camMsg('That photo couldn’t be used. Try another one, or tap the card.');
+  camMsg('Couldn’t read that photo. Snap again, or tap the card.');
+}
+
+async function readPhoto(file) {
+  if (!sampler || camCtl || !file) return;
+  if (camUrl) URL.revokeObjectURL(camUrl);
+  camUrl = URL.createObjectURL(file);
+  camImg.src = camUrl;
+  camImg.hidden = false;
+  camMsg('Reading the card…');
+  camBusy(true);
+  const m = recMeta(), ctl = camCtl = new AbortController();
+  let out;
+  try {
+    const img = await shrink(file);
+    if (ctl.signal.aborted) throw {code: 'cancelled'};
+    out = await sampler.json(camPrompt(m.deck), {images: [img], modelTier: R.tier, signal: ctl.signal});
+  } catch (e) {
+    camCtl = null;
+    camBusy(false);
+    return camError(e);
+  }
+  camCtl = null;
+  camBusy(false);
+  await useRead(out, m);
+}
+
+async function useRead(out, m) {
+  const code = String(out && out.card != null ? out.card : '').toLowerCase().replace(/\s+/g, '');
+  const saw = String(out && out.saw || '').slice(0, 90);
+  const pad = PADS[m.deck];
+  let color = '', kind = '';
+  if (/^[rygb]/.test(code) && pad.colored.includes(code.slice(1))) { color = code[0]; kind = code.slice(1); }
+  else if (code === 'w' || pad.wilds.includes(code)) kind = code;
+  if (!kind) return camMsg(`Couldn’t make out the top card${saw ? ' (' + esc(saw) + ')' : ''}. Snap again, or tap it below.`);
+  const label = color ? cardName(parseCard(color + kind)) : LABEL[kind];
+  const sure = !(out && out.sure === false);
+  const {d, st} = recDecode(), me = d.names[st.cur], b = R.builder;
+
+  if (!sure) {
+    const a = await ask({title: `Is the top card ${label}?`, say: saw ? `Claude saw: ${saw}` : '', player: [[0, `Yes, ${label}`], [1, 'No, I’ll tap it']], wide: true});
+    if (!a || a.player !== 0) return camMsg('Tap the card below.');
+  }
+  const same = m.startSet && !b.group && st.top && st.top.rank === kind && (st.top.wild ? !color : st.top.color === color);
+  if (same && st.winner < 0) {
+    if (st.pending && !m.rules.keepTurn) return camMsg(`Same card on top: <b>${esc(me)}</b> picks up the ${st.pending} and misses their turn. Nothing to write; snap after the next player.`);
+    const a = await ask({title: `The ${label} is still on top. Did ${me} pick up?`, player: [[0, 'Yes, they picked up'], [1, `No, they played another ${label}`]], wide: true});
+    if (!a) return camMsg('Snap again, or tap the card.');
+    if (a.player === 0) {
+      if (!b.draws.length) b.draws.push('p');
+      commit([...b.draws]);
+      return camMsg(`<b>${esc(me)}</b> picked up. Snap again after the next turn.`);
+    }
+  }
+  if (color) R.color = color;
+  recRefresh();
+  const before = R.text;
+  await tapCard(kind);
+  camMsg(R.text !== before || R.builder.cards.length ? `Read <b>${esc(label)}</b>. Press Undo if that’s wrong.` : `Read ${esc(label)}, but nothing was added. Snap again or tap it.`);
+}
+
+camIn.addEventListener('change', () => { const f = camIn.files && camIn.files[0]; camIn.value = ''; readPhoto(f); });
+camStop.addEventListener('click', () => { if (camCtl) camCtl.abort(); });
+camTier.addEventListener('change', () => { R.tier = camTier.value; saveRec(); });
+$('v-record').addEventListener('dragover', e => { if (sampler && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+$('v-record').addEventListener('drop', e => {
+  const f = e.dataTransfer && [...e.dataTransfer.files].find(x => x.type.startsWith('image/'));
+  if (!sampler || !f) return;
+  e.preventDefault();
+  readPhoto(f);
+});
+(async () => {
+  let s = null, lim = null;
+  try { s = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { s = null; }
+  if (s) { try { lim = await s.limits(); } catch (e) { lim = null; } }
+  if (!s || !lim || !lim.images) { $('camoff').hidden = false; return; }
+  sampler = s;
+  if (lim.modelTiers && !lim.modelTiers.includes('quick')) { R.tier = 'default'; $('camtierl').hidden = true; }
+  camTier.value = R.tier;
+  camEl.hidden = false;
+})();
 
 /* ---------------- watch ---------------- */
 const stage = $('stage'), seatsEl = $('seats'), pileEl = $('pile'), deckEl = $('deck'), pendEl = $('pend'),
@@ -1327,6 +1491,8 @@ function boot(d) {
   if (!rec) { try { rec = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) {} }
   if (!watch) { try { watch = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
   if (rec && typeof rec.text === 'string') { R.text = rec.text; R.color = rec.color || R.color; if (rec.builder) R.builder = rec.builder; }
+  if (rec && (rec.tier === 'quick' || rec.tier === 'default')) R.tier = rec.tier;
+  camTier.value = R.tier;
   recRefresh();
   tx.value = watch ? watch.text : PRESETS[0];
   if (watch) { np.value = watch.players || 3; startIn.value = watch.start || ''; wdeck.value = DECKS[watch.deck] ? watch.deck : 'classic'; }
@@ -1334,7 +1500,7 @@ function boot(d) {
   go(watch && watch.pos != null ? watch.pos : Math.min(4, steps.length));
   route();
 }
-window.claude?.hot?.snapshot?.(() => ({rec: {text: R.text, color: R.color, builder: R.builder}, watch: {text: tx.value, players: +np.value, start: startIn.value, deck: wdeck.value, pos}}));
+window.claude?.hot?.snapshot?.(() => ({rec: {text: R.text, color: R.color, tier: R.tier, builder: R.builder}, watch: {text: tx.value, players: +np.value, start: startIn.value, deck: wdeck.value, pos}}));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>
