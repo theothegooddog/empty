@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Card transcript recorder</title>
-<meta name="claude:search" content="A live recorder and animated player for shorthand transcripts of colour-matching card games. While a game is played, take a photo of the discard pile after each turn and Claude reads the top card, or tap the cards, pick-ups, uno calls and special cards yourself; it writes the transcript and keeps track of whose turn it is and how many cards everyone holds. Works with the classic deck, Show 'Em No Mercy and the Minecraft deck, then replays the game around a card table with flying cards.">
+<meta name="claude:search" content="A live recorder and animated player for shorthand transcripts of colour-matching card games. While a game is played, take a photo of the discard pile after each turn and Claude reads the top card, upload a video of the whole game for Claude to read afterwards, or tap the cards, pick-ups, uno calls and special cards yourself; it writes the transcript and keeps track of whose turn it is and how many cards everyone holds. Works with the classic deck, Show 'Em No Mercy and the Minecraft deck, then replays the game around a card table with flying cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -30,7 +30,8 @@ p{margin:0}
 .lede{color:var(--mut);max-width:62ch}
 code{font-family:inherit;font-weight:700;overflow-wrap:anywhere}
 .tabs{display:flex;gap:6px;background:var(--panel2);border:2px solid var(--line);border-radius:14px;padding:4px}
-.tabs a{display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700}
+.tabs a{display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;white-space:nowrap}
+@media(max-width:560px){.tabs{width:100%}.tabs a{flex:1;padding:0 6px;font-size:15px}}
 .tabs a[aria-current=page]{background:var(--ink);color:var(--bg)}
 .view[hidden]{display:none}
 
@@ -114,6 +115,40 @@ textarea{resize:vertical;min-height:120px;line-height:1.5}
 .tier{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mut);font-weight:500}
 .tier select{width:auto}
 .camoff{margin-top:10px}
+.rgrid>.vpanel{grid-area:live}
+.vpanel{display:grid;gap:12px}
+.vstage{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 30% 20%,var(--felt2),var(--felt) 75%);box-shadow:inset 0 0 0 5px var(--wood),inset 0 0 0 8px var(--wood2);touch-action:none;cursor:crosshair}
+.vstage video{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vstage.empty{cursor:default;aspect-ratio:auto;min-height:260px;display:grid}
+.vstage.empty .vpick{position:relative}
+.vpick{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:24px;color:#fff;cursor:pointer}
+.vpick svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.vpick b{font-size:20px}
+.vpick span{color:#ffffffb8;max-width:46ch;font-size:15px}
+.vpick:hover b{text-decoration:underline}
+#vfile:focus-visible~.vstage .vpick b{outline:3px solid var(--b);outline-offset:4px}
+.vbox{position:absolute;border:3px solid var(--hl);border-radius:8px;box-shadow:0 0 0 999px #0006;pointer-events:none}
+.vbox.draw{border-color:#7cc4ff;box-shadow:none}
+.vbox span{position:absolute;left:-3px;bottom:100%;margin-bottom:4px;background:var(--hl);color:#1b1916;font-size:13px;font-weight:700;padding:1px 8px;border-radius:6px;white-space:nowrap}
+.vbox.draw span{background:#7cc4ff}
+.vrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.vrow .tier{margin-left:auto}
+.vbarw{height:10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.vbarw i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+.vsay{margin-top:6px;font-weight:500}
+.vlist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:560px;overflow:auto}
+.vlist li{display:grid;grid-template-columns:auto 52px minmax(0,8em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border:2px solid var(--line);border-radius:12px;background:var(--panel)}
+.vlist li.dim{opacity:.62}
+.vlist li.unsure{border-color:var(--y)}
+.vlist li.cur{box-shadow:inset 3px 0 0 var(--ink)}
+.vlist img,.vlist .vdk{width:52px;height:52px;border-radius:8px;object-fit:cover}
+.vlist .vdk{display:grid;place-items:center;background:var(--panel2);--cw:24px}
+.vlist input{min-height:40px;padding:6px 8px;font-weight:700}
+.vt{height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.vw{font-size:14px;color:var(--mut);line-height:1.3}
+.vw em{display:block;font-style:normal;color:#a86f00}
+.vx{width:40px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700}
+@media(max-width:560px){.vlist li{grid-template-columns:auto 52px minmax(0,1fr) auto}.vlist .vw{grid-column:1/-1;order:5}}
 .setup{background:var(--panel2);border:2px solid var(--line);border-radius:16px;padding:4px 16px}
 .setup summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .setup .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
@@ -200,9 +235,9 @@ pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-
 <header class="band"><div class="wrap head">
   <div>
     <h1>Card transcript recorder</h1>
-    <p class="lede">Snap the discard pile after each turn and Claude reads the card, or tap it yourself. Then watch the whole game back around the table.</p>
+    <p class="lede">Snap the discard pile after each turn, upload a video of the whole game, or tap the cards yourself. Then watch the game back around the table.</p>
   </div>
-  <nav class="tabs" aria-label="View"><a href="#record" id="t-record">Record live</a><a href="#watch" id="t-watch">Watch</a></nav>
+  <nav class="tabs" aria-label="View"><a href="#record" id="t-record">Record live</a><a href="#video" id="t-video">From a video</a><a href="#watch" id="t-watch">Watch</a></nav>
 </div></header>
 
 <main>
@@ -260,6 +295,26 @@ pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-
     </div>
     <div class="pad" id="rpad" aria-label="Coloured cards"></div>
     <div class="pad" id="rwild" aria-label="Wild cards"></div>
+  </div>
+
+  <div class="vpanel" id="vpanel" hidden>
+    <input type="file" id="vfile" class="vh" accept="video/*">
+    <div class="vstage empty" id="vstage">
+      <video id="vid" muted playsinline preload="auto"></video>
+      <div class="vbox draw" id="vbdraw" hidden><span>Draw pile</span></div>
+      <div class="vbox" id="vbpile" hidden><span>Discard pile</span></div>
+      <label class="vpick" for="vfile" id="vpick"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg><b>Choose a video of the game</b><span>Prop your phone or laptop up so the camera looks down at the discard pile, and record the whole game. The video stays on this device; only close-ups of the pile are sent to Claude.</span></label>
+    </div>
+    <input type="range" id="vseek" min="0" max="1000" value="0" step="1" aria-label="Move through the video" hidden>
+    <div class="vrow" id="vmarks" hidden>
+      <div class="vrow" role="group" aria-label="Which box to draw"><button class="btn" id="vm-pile" aria-pressed="true">Box the discard pile</button><button class="btn" id="vm-draw" aria-pressed="false">Box the draw pile</button></div>
+      <label class="tier" for="vtier">Reader <select id="vtier"><option value="default">Careful</option><option value="quick">Fast</option></select></label>
+    </div>
+    <p class="note" id="vhelp" hidden>Drag on the video to draw a box around the discard pile. Boxing the draw pile as well lets it notice when someone picks up.</p>
+    <div class="vrow" id="vacts" hidden><button class="btn main" id="vgo">Read the game</button><button class="btn" id="vstop" hidden>Stop</button><label class="btn" for="vfile" id="vnew">Choose another video</label></div>
+    <div id="vprog" hidden><div class="vbarw"><i id="vbar"></i></div><p class="vsay" id="vsay" aria-live="polite"></p></div>
+    <p class="note" id="voff" hidden>Reading a video needs this page open in Claude.</p>
+    <ol class="vlist" id="vlist" aria-label="Cards found in the video"></ol>
   </div>
 
   <div class="rtx">
@@ -1080,20 +1135,28 @@ function camBusy(on) {
 }
 
 const CAM_OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'images_unavailable'];
-function camError(e) {
+// Turns a failed Claude call off for good when it can never work here; otherwise says what went wrong.
+function sampleTrouble(e) {
   const code = e && e.code;
-  if (code === 'cancelled') return camMsg('Stopped. Snap again or tap the card.');
   if (CAM_OFF.includes(code)) {
     sampler = null;
     camEl.hidden = true;
     $('camoff').textContent = code === 'not_granted' ? 'Card reading is off because Claude wasn’t allowed for this page. You can still tap the cards.' : 'Card reading isn’t available here. You can still tap the cards.';
     $('camoff').hidden = false;
-    return;
+    $('vgo').disabled = true;
+    $('voff').textContent = code === 'not_granted' ? 'Reading the video is off because Claude wasn’t allowed for this page.' : 'Reading the video isn’t available here.';
+    $('voff').hidden = false;
+    return '';
   }
-  if (code === 'rate_limited') return camMsg(e.reason === 'usage_limit' ? 'Your Claude usage limit is reached for now. Tap the cards until it resets.' : 'Too many photos at once. Wait a moment, or tap the card.');
-  if (code === 'session_expired') return camMsg('Sign in to Claude again to keep reading photos.');
-  if (code === 'image_rejected') return camMsg('That photo couldn’t be used. Try another one, or tap the card.');
-  camMsg('Couldn’t read that photo. Snap again, or tap the card.');
+  if (code === 'rate_limited') return e.reason === 'usage_limit' ? 'Your Claude usage limit is reached for now. Try again once it resets.' : 'Too many requests at once. Wait a moment and try again.';
+  if (code === 'session_expired') return 'Sign in to Claude again, then try again.';
+  if (code === 'image_rejected') return 'A picture couldn’t be used.';
+  return 'Claude couldn’t read the pictures this time.';
+}
+function camError(e) {
+  if (e && e.code === 'cancelled') return camMsg('Stopped. Snap again or tap the card.');
+  const t = sampleTrouble(e);
+  if (t) camMsg(t + ' You can tap the card instead.');
 }
 
 async function readPhoto(file) {
@@ -1120,13 +1183,17 @@ async function readPhoto(file) {
   await useRead(out, m);
 }
 
+// A code Claude gave for a card ('r7', 'w+4'), checked against the deck: {color, kind} or null
+function readCode(x, deck) {
+  const code = String(x == null ? '' : x).toLowerCase().replace(/\s+/g, ''), pad = PADS[deck];
+  if (/^[rygb]/.test(code) && pad.colored.includes(code.slice(1))) return {color: code[0], kind: code.slice(1), code};
+  if (code === 'w' || pad.wilds.includes(code)) return {color: '', kind: code, code};
+  return null;
+}
+
 async function useRead(out, m) {
-  const code = String(out && out.card != null ? out.card : '').toLowerCase().replace(/\s+/g, '');
   const saw = String(out && out.saw || '').slice(0, 90);
-  const pad = PADS[m.deck];
-  let color = '', kind = '';
-  if (/^[rygb]/.test(code) && pad.colored.includes(code.slice(1))) { color = code[0]; kind = code.slice(1); }
-  else if (code === 'w' || pad.wilds.includes(code)) kind = code;
+  const rc = readCode(out && out.card, m.deck), color = rc ? rc.color : '', kind = rc ? rc.kind : '';
   if (!kind) return camMsg(`Couldn’t make out the top card${saw ? ' (' + esc(saw) + ')' : ''}. Snap again, or tap it below.`);
   const label = color ? cardName(parseCard(color + kind)) : LABEL[kind];
   const sure = !(out && out.sure === false);
@@ -1168,12 +1235,342 @@ $('v-record').addEventListener('drop', e => {
   let s = null, lim = null;
   try { s = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { s = null; }
   if (s) { try { lim = await s.limits(); } catch (e) { lim = null; } }
-  if (!s || !lim || !lim.images) { $('camoff').hidden = false; return; }
+  if (!s || !lim || !lim.images) { $('camoff').hidden = false; $('voff').hidden = false; $('vgo').disabled = true; return; }
   sampler = s;
+  V.maxImages = lim.images.maxCount || 1;
   if (lim.modelTiers && !lim.modelTiers.includes('quick')) { R.tier = 'default'; $('camtierl').hidden = true; }
   camTier.value = R.tier;
   camEl.hidden = false;
 })();
+
+/* ---------------- from a video: find each new card, then Claude reads them ---------------- */
+const vid = $('vid'), vstage = $('vstage'), vfile = $('vfile'), vseek = $('vseek'), vlist = $('vlist'), vsay = $('vsay');
+const V = {url: '', boxes: {pile: null, draw: null}, mode: 'pile', events: [], ctl: null, busy: false, maxImages: 1, tier: 'default'};
+const SIG = 40, MOVE = 0.035, STILL = 0.02, SETTLE = 0.6, CHANGE = 0.025, AFTER_DRAW = 4;
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+function showBox(k) {
+  const b = V.boxes[k], el = $(k === 'pile' ? 'vbpile' : 'vbdraw');
+  el.hidden = !b;
+  if (b) Object.assign(el.style, {left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%'});
+}
+function setMode(k) {
+  V.mode = k;
+  $('vm-pile').setAttribute('aria-pressed', k === 'pile');
+  $('vm-draw').setAttribute('aria-pressed', k === 'draw');
+  $('vhelp').textContent = k === 'pile' ? 'Drag on the video to draw a box around the discard pile. Boxing the draw pile as well lets it notice when someone picks up.'
+    : 'Drag on the video to draw a box around the draw pile, away from the discard pile. Press the button again to remove it.';
+}
+function vProgress(frac, text) {
+  $('vprog').hidden = false;
+  $('vbar').style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+  vsay.textContent = text;
+}
+function vBusy(on) {
+  V.busy = on;
+  $('vgo').hidden = on;
+  $('vstop').hidden = !on;
+  $('vnew').hidden = on;
+  vstage.style.cursor = on ? 'progress' : '';
+}
+
+function loadVideo(f) {
+  if (!f || V.busy) return;
+  if (V.url) URL.revokeObjectURL(V.url);
+  for (const e of V.events) if (e.thumb) URL.revokeObjectURL(e.thumb);
+  V.events = [];
+  vlist.innerHTML = '';
+  $('vprog').hidden = true;
+  V.url = URL.createObjectURL(f);
+  vid.src = V.url;
+  vstage.classList.remove('empty');
+  $('vpick').hidden = true;
+}
+vfile.addEventListener('change', () => { const f = vfile.files && vfile.files[0]; vfile.value = ''; loadVideo(f); });
+vstage.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+vstage.addEventListener('drop', e => {
+  const f = e.dataTransfer && [...e.dataTransfer.files].find(x => x.type.startsWith('video/'));
+  if (f) { e.preventDefault(); loadVideo(f); }
+});
+vid.addEventListener('loadedmetadata', () => {
+  vstage.style.aspectRatio = `${vid.videoWidth} / ${vid.videoHeight}`;
+  if (!V.boxes.pile) V.boxes.pile = {x: 0.34, y: 0.27, w: 0.32, h: 0.46};
+  showBox('pile');
+  showBox('draw');
+  for (const id of ['vseek', 'vmarks', 'vhelp', 'vacts']) $(id).hidden = false;
+  vid.currentTime = Math.min(1, vid.duration / 2);
+});
+vid.addEventListener('error', () => {
+  if (!vid.getAttribute('src')) return;
+  vstage.classList.add('empty');
+  $('vpick').hidden = false;
+  vProgress(0, 'This browser can’t play that video. Try an MP4 video, or open this page in Chrome or Safari.');
+});
+vid.addEventListener('timeupdate', () => { if (!V.busy && vid.duration) vseek.value = Math.round(vid.currentTime / vid.duration * 1000); });
+vseek.addEventListener('input', () => { if (!V.busy && vid.duration) vid.currentTime = vseek.value / 1000 * vid.duration; });
+$('vm-pile').addEventListener('click', () => setMode('pile'));
+$('vm-draw').addEventListener('click', () => {
+  if (V.mode === 'draw' && V.boxes.draw) { V.boxes.draw = null; showBox('draw'); }
+  setMode('draw');
+});
+$('vtier').addEventListener('change', () => { V.tier = $('vtier').value; });
+
+let drag = null;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+vstage.addEventListener('pointerdown', e => {
+  if (!vid.videoWidth || V.busy || e.target.closest('.vpick')) return;
+  const r = vstage.getBoundingClientRect();
+  drag = {r, old: V.boxes[V.mode], x0: clamp01((e.clientX - r.left) / r.width), y0: clamp01((e.clientY - r.top) / r.height)};
+  vstage.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+vstage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const {r, x0, y0} = drag, x = clamp01((e.clientX - r.left) / r.width), y = clamp01((e.clientY - r.top) / r.height);
+  V.boxes[V.mode] = {x: Math.min(x0, x), y: Math.min(y0, y), w: Math.abs(x - x0), h: Math.abs(y - y0)};
+  showBox(V.mode);
+});
+const endDrag = () => {
+  if (!drag) return;
+  const b = V.boxes[V.mode];
+  if (!b || b.w < 0.04 || b.h < 0.04) { V.boxes[V.mode] = drag.old; showBox(V.mode); }
+  drag = null;
+};
+vstage.addEventListener('pointerup', endDrag);
+vstage.addEventListener('pointercancel', endDrag);
+
+// A small, brightness-levelled colour picture of one box, for spotting movement and change
+function sig(ctx, b) {
+  const W = vid.videoWidth, H = vid.videoHeight;
+  ctx.drawImage(vid, b.x * W, b.y * H, Math.max(1, b.w * W), Math.max(1, b.h * H), 0, 0, SIG, SIG);
+  const d = ctx.getImageData(0, 0, SIG, SIG).data, out = new Float32Array(SIG * SIG * 3);
+  let sum = 0;
+  for (let i = 0, j = 0; i < d.length; i += 4) { out[j++] = d[i]; out[j++] = d[i + 1]; out[j++] = d[i + 2]; sum += d[i] + d[i + 1] + d[i + 2]; }
+  const mean = sum / out.length;
+  for (let j = 0; j < out.length; j++) out[j] -= mean;
+  return out;
+}
+function dist(a, b) { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length / 255; }
+// How much the most-changed patches differ: a new number on a same-colour card only changes a few patches
+function patchDiff(a, b) {
+  const C = 8, cs = SIG / C, cells = [];
+  for (let cy = 0; cy < C; cy++) for (let cx = 0; cx < C; cx++) {
+    let t = 0;
+    for (let y = cy * cs; y < (cy + 1) * cs; y++) for (let x = cx * cs; x < (cx + 1) * cs; x++) {
+      const i = (y * SIG + x) * 3;
+      t += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    }
+    cells.push(t / (cs * cs * 3) / 255);
+  }
+  return cells.sort((x, y) => y - x)[2];
+}
+function grab(b) {
+  const W = vid.videoWidth, H = vid.videoHeight, m = 0.12;
+  const x = Math.max(0, b.x - b.w * m), y = Math.max(0, b.y - b.h * m), w = Math.min(1 - x, b.w * (1 + 2 * m)), h = Math.min(1 - y, b.h * (1 + 2 * m));
+  const sw = w * W, sh = h * H, k = Math.min(1, 720 / Math.max(sw, sh)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(sw * k));
+  c.height = Math.max(1, Math.round(sh * k));
+  c.getContext('2d').drawImage(vid, x * W, y * H, sw, sh, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+const pad2d = () => { const c = document.createElement('canvas'); c.width = c.height = SIG; return c.getContext('2d', {willReadFrequently: true}); };
+
+// Plays the video fast and notes each time the discard pile settles looking different, and each reach to the draw pile
+async function scan(signal) {
+  const pile = V.boxes.pile, draw = V.boxes.draw, cp = pad2d(), cd = pad2d(), events = [];
+  vid.pause();
+  if (vid.currentTime > 0) await new Promise(r => { vid.addEventListener('seeked', r, {once: true}); vid.currentTime = 0; });
+  vid.playbackRate = 8;
+  vid.muted = true;
+  let prev = null, base = null, moving = true, still = 0, lastT = 0, dprev = null, burst = null, dstill = 0;
+  return new Promise((resolve, reject) => {
+    let over = false;
+    const finish = () => { if (over) return; over = true; vid.playbackRate = 1; resolve(events); };
+    vid.addEventListener('ended', finish, {once: true});
+    const next = () => vid.requestVideoFrameCallback ? vid.requestVideoFrameCallback(step) : requestAnimationFrame(step);
+    const step = () => {
+      if (over) return;
+      if (signal.aborted) { over = true; vid.pause(); vid.playbackRate = 1; vid.removeEventListener('ended', finish); return reject({code: 'cancelled'}); }
+      const t = vid.currentTime, dt = Math.max(0, t - lastT);
+      lastT = t;
+      const s = sig(cp, pile), mo = prev ? dist(s, prev) : 0;
+      prev = s;
+      if (mo > MOVE) moving = true;
+      still = mo < STILL ? still + dt : 0;
+      if (moving && still >= SETTLE) {
+        moving = false;
+        if (!base || patchDiff(s, base) > CHANGE) { events.push({t, type: base ? 'pile' : 'start', img: grab(pile)}); base = s; }
+      }
+      if (draw) {
+        const ds = sig(cd, draw), dm = dprev ? dist(ds, dprev) : 0;
+        dprev = ds;
+        if (dm > MOVE) { if (!burst) burst = {clean: true}; dstill = 0; if (mo > MOVE) burst.clean = false; }
+        else if (burst && (dstill += dt) >= 0.5) { if (burst.clean) events.push({t, type: 'draw'}); burst = null; }
+      }
+      const plays = events.filter(e => e.type === 'pile').length;
+      vProgress(t / (vid.duration || 1) * 0.5, `Watching the video: ${mmss(t)} of ${mmss(vid.duration || 0)} · ${plays} pile change${plays === 1 ? '' : 's'} so far`);
+      if (vid.ended) finish(); else next();
+    };
+    vid.play().then(next, err => reject({code: 'play', message: String(err)}));
+  });
+}
+
+function videoPrompt(deck, n, hasPrev, prevTop, first) {
+  const pad = PADS[deck], wilds = [...new Set(['w', ...pad.wilds])].map(k => WILD_WORDS[k]);
+  const extra = deck === 'minecraft' ? ' The Wild Creeper (TNT) card counts as w.' : deck === 'classic' ? ' A blank customizable wild counts as w.' : '';
+  const k0 = hasPrev ? 2 : 1, list = Array.from({length: n}, (_, i) => i + k0);
+  return `These ${hasPrev ? n + 1 : n} photos are close-ups of the discard pile, taken from a video of a game of ${DECKS[deck].name}, an UNO-style colour-matching card game. They are in time order. A photo was taken each time the pile changed, so usually one new card has been put on top since the photo before. Sometimes nothing new was played (a hand, a shadow or a nudge changed the picture), and sometimes several cards were put down together. If a hand or arm hides the pile in a photo, give "top":"none" and "new":[] for it, and compare the next photo with the last one where the pile could be seen.
+${hasPrev ? `Photo 1 shows the pile just before the others and is only there for comparison; its top card is ${prevTop || 'unknown'}.\n` : ''}${first ? `Photo 1 is the start of the game: the first card turned over. For it, "new" is [].\n` : ''}
+For each of photos ${list.join(', ')}, give:
+- "top": the card on top of the pile.
+- "new": the cards put down since the previous photo, bottom to top, or [] if no new card was put down (the same card is still on top in the same place).
+- "sure": false if the photo is blurry or dark, the top card is partly hidden, or you are choosing between codes.
+
+Write each card as a code:
+- A coloured card is its colour letter (r red, y yellow, g green, b blue) followed by a digit 0-9 for a number card, or one of: ${pad.colored.filter(k => !DIGITS.includes(k)).map(k => COLORED_WORDS[k]).join(', ')}. Examples: r7, y+2, gs, br.
+- A black wild card has no colour letter, even if a colour was chosen: ${wilds.join(', ')}.${extra}
+- none if the top card cannot be made out.
+
+Reply with only a JSON array with one object per photo, in order, like [{"photo":${k0},"top":"r7","new":["r7"],"sure":true}].`;
+}
+
+// Sends the pile pictures to Claude a few at a time, each batch with the last picture before it for comparison
+async function readShots(shots, deck, signal) {
+  const withPrev = V.maxImages >= 2, per = Math.max(1, Math.min(6, V.maxImages - (withPrev ? 1 : 0)));
+  let prevBlob = null, prevTop = '';
+  for (let i = 0; i < shots.length; i += per) {
+    vProgress(0.5 + 0.5 * i / shots.length, `Claude is reading the cards: ${i} of ${shots.length}`);
+    const chunk = shots.slice(i, i + per), blobs = await Promise.all(chunk.map(e => e.img));
+    const hasPrev = withPrev && !!prevBlob, first = i === 0;
+    const out = await sampler.json(videoPrompt(deck, chunk.length, hasPrev, prevTop, first), {images: hasPrev ? [prevBlob, ...blobs] : blobs, modelTier: V.tier, signal});
+    const arr = Array.isArray(out) ? out : out && Array.isArray(out.photos) ? out.photos : [];
+    chunk.forEach((e, k) => {
+      const want = k + (hasPrev ? 2 : 1), r = arr.find(x => x && +x.photo === want) || arr[k] || {};
+      const top = readCode(r.top, deck);
+      e.top = top ? top.code : '';
+      e.read = (Array.isArray(r.new) ? r.new : []).map(x => readCode(x, deck)).filter(Boolean).map(x => x.code);
+      if (!withPrev && e.type === 'pile') e.read = e.top && e.top !== prevTop ? [e.top] : [];
+      if (e.type === 'start') e.read = e.top ? [e.top] : [];
+      e.sure = r.sure !== false && !!e.top;
+      e.text = e.read.join(' ');
+      prevTop = e.top || prevTop;
+    });
+    prevBlob = blobs[blobs.length - 1];
+  }
+}
+
+// Turns the list (start card, cards put down, reaches to the draw pile) into the shorthand
+function vBuild() {
+  const m = recMeta(), deck = m.deck, evs = V.events.filter(e => !e.off).sort((a, b) => a.t - b.t);
+  const toks = [], spots = [];
+  let start = '', draws = 0, lastDraw = -1;
+  const asCodes = cards => {
+    const rcs = cards.map(x => readCode(x, deck)).filter(Boolean);
+    if (rcs[0] && rcs[0].kind === 'd') return [rcs[0].color + 'd' + (rcs.length > 1 ? rcs.length - 1 : '')];
+    return rcs.map(rc => rc.color ? rc.code : rc.kind === 'wc' ? 'wc1?' : rc.kind + '?');
+  };
+  const stateNow = () => {
+    const txt = toks.join(' ').replace(/\?/g, 'r'), {toks: tk, err} = tokenize(txt);
+    if (err) return null;
+    const d = decode(tk, m.players, (start || 'r0').replace(/\?/g, 'r'), m.rules);
+    return d.snaps[d.snaps.length - 1];
+  };
+  const flush = () => { if (draws) { toks.push(draws > 1 ? '(' + Array(draws).fill('p').join(' ') + ')' : 'p'); draws = 0; } };
+  for (const e of evs) {
+    const cards = String(e.text || '').trim().split(/\s+/).filter(Boolean);
+    if (e.type === 'start') { const c = asCodes(cards)[0]; if (c) start = c; e.tok = -1; continue; }
+    if (e.type === 'draw') { const st = stateNow(); e.counted = !!(st && !st.pending); if (e.counted) { draws++; lastDraw = e.t; } e.tok = null; continue; }
+    const codes = asCodes(cards);
+    if (!codes.length) { e.tok = null; continue; }
+    if (draws && e.t - lastDraw > AFTER_DRAW) flush();
+    const items = [...Array(draws).fill('p'), ...codes];
+    draws = 0;
+    toks.push(items.length === 1 ? items[0] : '(' + items.join(' ') + ')');
+    e.tok = toks.length - 1;
+  }
+  flush();
+  // A wild's colour isn't on the card: take it from the next coloured card played on it
+  const all = [start, ...toks];
+  let guessed = 0;
+  for (let i = 0; i < all.length; i++) {
+    if (!all[i] || !all[i].includes('?')) continue;
+    let c = '';
+    for (let j = i + 1; j < all.length && !c; j++) { const mm = /(?:^|[ (])([rygb])(?:\d|[sred+])/.exec(all[j]); if (mm) c = mm[1]; }
+    if (!c) { c = 'r'; guessed++; }
+    all[i] = all[i].replace(/\?/g, c);
+  }
+  return {start: all[0], toks: all.slice(1), guessed};
+}
+
+function vWrite() {
+  const m = recMeta(), b = vBuild();
+  Object.assign(m, {start: b.start, startSet: !!b.start});
+  R.text = b.toks.join(' ');
+  setHeader(m);
+  R.builder = {draws: [], cards: [], group: false};
+  recRefresh(true);
+  saveRec();
+  vRender();
+  return b;
+}
+
+function vRender() {
+  const {d} = recDecode(), L = d.names, evs = V.events.slice().sort((a, b) => a.t - b.t);
+  vlist.innerHTML = evs.map(e => {
+    const i = V.events.indexOf(e), step = e.tok != null && e.tok >= 0 ? d.steps[e.tok] : null;
+    const said = e.type === 'start' ? 'First card' : e.type === 'draw' ? (e.off ? 'Reached for the draw pile' : e.counted ? 'Picked up' : 'Took the cards from a stack (not written)') : step ? step.said.join('. ') : e.text ? '' : 'No new card here';
+    const note = e.type !== 'draw' && e.sure === false ? '<em>Check this one</em>' : '';
+    const pic = e.thumb ? `<img src="${e.thumb}" alt="">` : `<span class="vdk">${BACK}</span>`;
+    const code = e.type === 'draw' ? '<span></span>' : `<input data-i="${i}" value="${esc(e.text || '')}" placeholder="none" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Cards at ${mmss(e.t)}">`;
+    return `<li class="${e.off ? 'dim' : ''}${!e.text && e.type === 'pile' ? ' dim' : ''}${e.sure === false && e.type !== 'draw' ? ' unsure' : ''}"><button class="vt" data-t="${e.t}" aria-label="Show ${mmss(e.t)} in the video">${mmss(e.t)}</button>${pic}${code}<span class="vw">${esc(said)}${note}</span><button class="vx" data-x="${i}" aria-label="${e.off ? 'Put back' : 'Leave out'} the row at ${mmss(e.t)}">${e.off ? '↺' : '×'}</button></li>`;
+  }).join('');
+}
+vlist.addEventListener('click', e => {
+  const t = e.target.closest('[data-t]'), x = e.target.closest('[data-x]');
+  if (t && !V.busy) { vid.pause(); vid.currentTime = Math.max(0, +t.dataset.t - 0.2); vstage.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+  if (x && !V.busy) { const ev = V.events[+x.dataset.x]; ev.off = !ev.off; vWrite(); }
+});
+vlist.addEventListener('change', e => {
+  const inp = e.target.closest('input[data-i]');
+  if (!inp || V.busy) return;
+  const ev = V.events[+inp.dataset.i];
+  ev.text = inp.value.trim().toLowerCase();
+  ev.sure = true;
+  vWrite();
+});
+
+$('vgo').addEventListener('click', async () => {
+  if (!sampler || V.busy || !vid.duration) return;
+  if (R.text !== SAMPLE && /\S/.test(R.text.split('\n').filter(l => !l.trim().startsWith('#')).join(''))) {
+    const a = await ask({title: 'Replace the transcript with the game in this video? Copy the current one first if you want to keep it.'});
+    if (!a) return;
+  }
+  const ctl = V.ctl = new AbortController(), deck = recMeta().deck;
+  vBusy(true);
+  vlist.innerHTML = '';
+  for (const e of V.events) if (e.thumb) URL.revokeObjectURL(e.thumb);
+  V.events = [];
+  try {
+    const events = await scan(ctl.signal), shots = events.filter(e => e.img);
+    if (!shots.length) { vProgress(0, 'No cards found. Check the box is around the discard pile and that the pile can be seen in the video.'); return; }
+    for (const e of shots) { const b = await e.img; e.thumb = b ? URL.createObjectURL(b) : ''; }
+    V.events = events;
+    await readShots(shots, deck, ctl.signal);
+    const b = vWrite(), plays = V.events.filter(e => e.type === 'pile' && e.tok != null).length, unsure = V.events.filter(e => e.sure === false).length;
+    vProgress(1, `Done: ${plays} turn${plays === 1 ? '' : 's'} with cards found${unsure ? `, ${unsure} to check` : ''}${b.guessed ? `, ${b.guessed} wild colour${b.guessed === 1 ? '' : 's'} guessed` : ''}. Fix anything wrong in the list, then press Watch replay.`);
+  } catch (e) {
+    if (e && e.code === 'cancelled') vProgress(0, 'Stopped.');
+    else if (e && e.code === 'play') vProgress(0, 'This browser couldn’t play the video. Try an MP4 video.');
+    else { const t = sampleTrouble(e); vProgress(0, t ? t + ' Press Read the game to try again.' : ''); }
+    if (V.events.some(x => x.text != null)) vWrite(); else vRender();
+  } finally {
+    V.ctl = null;
+    vBusy(false);
+    vid.pause();
+  }
+});
+$('vstop').addEventListener('click', () => { if (V.ctl) V.ctl.abort(); });
+setMode('pile');
 
 /* ---------------- watch ---------------- */
 const stage = $('stage'), seatsEl = $('seats'), pileEl = $('pile'), deckEl = $('deck'), pendEl = $('pend'),
@@ -1476,10 +1873,13 @@ addEventListener('resize', () => { if (!playing) render(snaps[pos]); });
 
 /* ---------------- views and start-up ---------------- */
 function route() {
-  const v = location.hash === '#watch' ? 'watch' : 'record';
-  $('v-record').hidden = v !== 'record';
+  const v = location.hash === '#watch' ? 'watch' : location.hash === '#video' ? 'video' : 'record';
+  $('v-record').hidden = v === 'watch';
   $('v-watch').hidden = v !== 'watch';
-  for (const x of ['record', 'watch']) {
+  document.querySelector('#v-record .live').hidden = v !== 'record';
+  $('vpanel').hidden = v !== 'video';
+  if (v !== 'video' && !vid.paused && !V.busy) vid.pause();
+  for (const x of ['record', 'video', 'watch']) {
     if (x === v) $('t-' + x).setAttribute('aria-current', 'page'); else $('t-' + x).removeAttribute('aria-current');
   }
   if (v === 'watch') render(snaps[pos]); else { stopAnim(); setPlaying(false); }
