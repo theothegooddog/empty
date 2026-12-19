@@ -143,7 +143,8 @@ textarea{resize:vertical;min-height:120px;line-height:1.5}
 .vlist li.cur{box-shadow:inset 3px 0 0 var(--ink)}
 .vlist img,.vlist .vdk{width:52px;height:52px;border-radius:8px;object-fit:cover}
 .vlist .vdk{display:grid;place-items:center;background:var(--panel2);--cw:24px}
-.vlist input{min-height:40px;padding:6px 8px;font-weight:700}
+.vlist input,.vlist select{min-height:40px;padding:6px 8px;font-weight:700}
+.vlist select{display:block;margin-top:4px;max-width:100%;min-height:36px;font-size:14px;font-weight:600}
 .vt{height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
 .vw{font-size:14px;color:var(--mut);line-height:1.3}
 .vw em{display:block;font-style:normal;color:#a86f00}
@@ -310,7 +311,7 @@ pre{overflow-x:auto;background:var(--panel);border:2px solid var(--line);border-
       <div class="vrow" role="group" aria-label="Which box to draw"><button class="btn" id="vm-pile" aria-pressed="true">Box the discard pile</button><button class="btn" id="vm-draw" aria-pressed="false">Box the draw pile</button></div>
       <label class="tier" for="vtier">Reader <select id="vtier"><option value="default">Careful</option><option value="quick">Fast</option></select></label>
     </div>
-    <p class="note" id="vhelp" hidden>Drag on the video to draw a box around the discard pile. Boxing the draw pile as well lets it notice when someone picks up.</p>
+    <p class="note" id="vhelp" hidden>Drag on the video to draw a box around the discard pile. Boxing the draw pile as well lets it notice when someone picks up, even if it sits right next to the discard pile.</p>
     <div class="vrow" id="vacts" hidden><button class="btn main" id="vgo">Read the game</button><button class="btn" id="vstop" hidden>Stop</button><label class="btn" for="vfile" id="vnew">Choose another video</label></div>
     <div id="vprog" hidden><div class="vbarw"><i id="vbar"></i></div><p class="vsay" id="vsay" aria-live="polite"></p></div>
     <p class="note" id="voff" hidden>Reading a video needs this page open in Claude.</p>
@@ -1246,7 +1247,7 @@ $('v-record').addEventListener('drop', e => {
 /* ---------------- from a video: find each new card, then Claude reads them ---------------- */
 const vid = $('vid'), vstage = $('vstage'), vfile = $('vfile'), vseek = $('vseek'), vlist = $('vlist'), vsay = $('vsay');
 const V = {url: '', boxes: {pile: null, draw: null}, mode: 'pile', events: [], ctl: null, busy: false, maxImages: 1, tier: 'default'};
-const SIG = 40, MOVE = 0.035, STILL = 0.02, SETTLE = 0.6, CHANGE = 0.025, AFTER_DRAW = 4;
+const SIG = 40, MOVE = 0.035, STILL = 0.02, SETTLE = 0.6, CHANGE = 0.025, AFTER_DRAW = 4, REACH = 0.06, LONG_STILL = 3, SAME_HAND = 0.2, CLEAN = 0.5;
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function showBox(k) {
@@ -1258,8 +1259,8 @@ function setMode(k) {
   V.mode = k;
   $('vm-pile').setAttribute('aria-pressed', k === 'pile');
   $('vm-draw').setAttribute('aria-pressed', k === 'draw');
-  $('vhelp').textContent = k === 'pile' ? 'Drag on the video to draw a box around the discard pile. Boxing the draw pile as well lets it notice when someone picks up.'
-    : 'Drag on the video to draw a box around the draw pile, away from the discard pile. Press the button again to remove it.';
+  $('vhelp').textContent = k === 'pile' ? 'Drag on the video to draw a box around the discard pile. Boxing the draw pile as well lets it notice when someone picks up, even if it sits right next to the discard pile.'
+    : 'Drag on the video to draw a box around the draw pile. Press the button again to remove it.';
 }
 function vProgress(frac, text) {
   $('vprog').hidden = false;
@@ -1373,16 +1374,28 @@ function grab(b) {
   c.getContext('2d').drawImage(vid, x * W, y * H, sw, sh, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
 }
+// Where hands came in: movement around the edges of the picture, weighted by where it was
+const FULL = {x: 0, y: 0, w: 1, h: 1}, RING = 6, ARM = 50;
+function edgeMotion(a, b, acc) {
+  for (let y = 0; y < SIG; y++) for (let x = 0; x < SIG; x++) {
+    if (x >= RING && x < SIG - RING && y >= RING && y < SIG - RING) continue;
+    const i = (y * SIG + x) * 3, d = (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 765;
+    if (d < 0.08) continue;
+    acc.x += d * (x + 0.5) / SIG; acc.y += d * (y + 0.5) / SIG; acc.w += d;
+  }
+}
 const pad2d = () => { const c = document.createElement('canvas'); c.width = c.height = SIG; return c.getContext('2d', {willReadFrequently: true}); };
 
 // Plays the video fast and notes each time the discard pile settles looking different, and each reach to the draw pile
 async function scan(signal) {
-  const pile = V.boxes.pile, draw = V.boxes.draw, cp = pad2d(), cd = pad2d(), events = [];
+  const pile = V.boxes.pile, draw = V.boxes.draw, cp = pad2d(), cd = pad2d(), cf = pad2d(), events = [];
   vid.pause();
   if (vid.currentTime > 0) await new Promise(r => { vid.addEventListener('seeked', r, {once: true}); vid.currentTime = 0; });
   vid.playbackRate = 8;
   vid.muted = true;
-  let prev = null, base = null, moving = true, still = 0, lastT = 0, dprev = null, burst = null, dstill = 0;
+  // Each time things go still again: a changed discard pile is a play; an unchanged one after a hand
+  // was over the draw pile is a pick-up, even if the arm crossed the discard pile on the way
+  let prev = null, base = null, moving = true, still = 0, dstill = 0, lastT = 0, dprev = null, reach = false, fprev = null, arm = {x: 0, y: 0, w: 0}, clean = 0, cut = null;
   return new Promise((resolve, reject) => {
     let over = false;
     const finish = () => { if (over) return; over = true; vid.playbackRate = 1; resolve(events); };
@@ -1395,17 +1408,33 @@ async function scan(signal) {
       lastT = t;
       const s = sig(cp, pile), mo = prev ? dist(s, prev) : 0;
       prev = s;
+      let dm = 0;
+      if (draw) { const ds = sig(cd, draw); dm = dprev ? dist(ds, dprev) : 0; dprev = ds; }
+      const fs = sig(cf, FULL);
+      if (fprev) edgeMotion(fs, fprev, arm);
+      fprev = fs;
       if (mo > MOVE) moving = true;
-      still = mo < STILL ? still + dt : 0;
-      if (moving && still >= SETTLE) {
+      if (dm > REACH && base) { moving = true; reach = true; }
+      // A hand at the draw pile while the discard pile is left alone
+      if (dm > REACH && mo < MOVE && base) { clean += dt; cut = {t, ...arm}; }
+      still = mo < STILL && dm <= REACH ? still + dt : 0;
+      dstill = dm < STILL ? dstill + dt : 0;
+      // A hand resting by the draw pile shouldn't hold up the discard pile for long
+      if (moving && still >= SETTLE && (dstill >= SETTLE || still >= LONG_STILL)) {
         moving = false;
-        if (!base || patchDiff(s, base) > CHANGE) { events.push({t, type: base ? 'pile' : 'start', img: grab(pile)}); base = s; }
-      }
-      if (draw) {
-        const ds = sig(cd, draw), dm = dprev ? dist(ds, dprev) : 0;
-        dprev = ds;
-        if (dm > MOVE) { if (!burst) burst = {clean: true}; dstill = 0; if (mo > MOVE) burst.clean = false; }
-        else if (burst && (dstill += dt) >= 0.5) { if (burst.clean) events.push({t, type: 'draw'}); burst = null; }
+        const from = (x, y, w) => w > ARM ? {x: x / w, y: y / w} : null;
+        if (!base || patchDiff(s, base) > CHANGE) {
+          // Someone took a card and then put one down before things went still: note both
+          if (base && clean >= CLEAN) {
+            events.push({t: cut.t, type: 'draw', from: from(cut.x, cut.y, cut.w)});
+            events.push({t, type: 'pile', img: grab(pile), reach: false, from: from(arm.x - cut.x, arm.y - cut.y, arm.w - cut.w)});
+          } else events.push({t, type: base ? 'pile' : 'start', img: grab(pile), reach, from: from(arm.x, arm.y, arm.w)});
+          base = s;
+        } else if (reach) events.push({t, type: 'draw', from: from(arm.x, arm.y, arm.w)});
+        reach = false;
+        arm = {x: 0, y: 0, w: 0};
+        clean = 0;
+        cut = null;
       }
       const plays = events.filter(e => e.type === 'pile').length;
       vProgress(t / (vid.duration || 1) * 0.5, `Watching the video: ${mmss(t)} of ${mmss(vid.duration || 0)} · ${plays} pile change${plays === 1 ? '' : 's'} so far`);
@@ -1420,7 +1449,7 @@ function videoPrompt(deck, n, hasPrev, prevTop, first) {
   const extra = deck === 'minecraft' ? ' The Wild Creeper (TNT) card counts as w.' : deck === 'classic' ? ' A blank customizable wild counts as w.' : '';
   const k0 = hasPrev ? 2 : 1, list = Array.from({length: n}, (_, i) => i + k0);
   return `These ${hasPrev ? n + 1 : n} photos are close-ups of the discard pile, taken from a video of a game of ${DECKS[deck].name}, an UNO-style colour-matching card game. They are in time order. A photo was taken each time the pile changed, so usually one new card has been put on top since the photo before. Sometimes nothing new was played (a hand, a shadow or a nudge changed the picture), and sometimes several cards were put down together. If a hand or arm hides the pile in a photo, give "top":"none" and "new":[] for it, and compare the next photo with the last one where the pile could be seen.
-${hasPrev ? `Photo 1 shows the pile just before the others and is only there for comparison; its top card is ${prevTop || 'unknown'}.\n` : ''}${first ? `Photo 1 is the start of the game: the first card turned over. For it, "new" is [].\n` : ''}
+${hasPrev ? `Photo 1 shows the pile just before the others and is only there for comparison; its top card is ${prevTop || 'unknown'}.\n` : ''}${first ? `Photo 1 is the start of the game: the first card turned over, or an empty spot if no card is there yet. For it, "new" is [].\n` : ''}
 For each of photos ${list.join(', ')}, give:
 - "top": the card on top of the pile.
 - "new": the cards put down since the previous photo, bottom to top, or [] if no new card was put down (the same card is still on top in the same place).
@@ -1462,8 +1491,9 @@ async function readShots(shots, deck, signal) {
 // Turns the list (start card, cards put down, reaches to the draw pile) into the shorthand
 function vBuild() {
   const m = recMeta(), deck = m.deck, evs = V.events.filter(e => !e.off).sort((a, b) => a.t - b.t);
-  const toks = [], spots = [];
-  let start = '', draws = 0, lastDraw = -1;
+  // No Mercy: you draw until you can play, so back-to-back pick-ups are one player's turn
+  const together = deck === 'no-mercy', toks = [];
+  let start = '', pend = [];
   const asCodes = cards => {
     const rcs = cards.map(x => readCode(x, deck)).filter(Boolean);
     if (rcs[0] && rcs[0].kind === 'd') return [rcs[0].color + 'd' + (rcs.length > 1 ? rcs.length - 1 : '')];
@@ -1475,18 +1505,48 @@ function vBuild() {
     const d = decode(tk, m.players, (start || 'r0').replace(/\?/g, 'r'), m.rules);
     return d.snaps[d.snaps.length - 1];
   };
-  const flush = () => { if (draws) { toks.push(draws > 1 ? '(' + Array(draws).fill('p').join(' ') + ')' : 'p'); draws = 0; } };
+  // Did the player who picked up also play this card? If the hands came in from the same side of
+  // the picture, probably; if the video can't tell, guess from how soon the card came
+  const sameTurn = (d, e) => {
+    const gap = e.t - d.t;
+    if (!d.from || !e.from) return gap <= AFTER_DRAW;
+    return Math.hypot(d.from.x - e.from.x, d.from.y - e.from.y) < SAME_HAND && gap <= AFTER_DRAW * 2;
+  };
+  const flush = () => {
+    if (!pend.length) return;
+    if (together) { toks.push(pend.length > 1 ? '(' + pend.map(() => 'p').join(' ') + ')' : 'p'); for (const d of pend) d.tok = toks.length - 1; }
+    else for (const d of pend) { toks.push('p'); d.tok = toks.length - 1; }
+    pend = [];
+  };
+  const pickUp = e => {
+    if (!start) { e.early = true; return; }
+    const st = stateNow();
+    e.counted = !!(st && !st.pending);
+    if (e.counted) pend.push(e);
+  };
+  for (const e of V.events) Object.assign(e, {tok: null, canJoin: false, joined: false, first: false, early: false, counted: false, asDraw: false});
   for (const e of evs) {
     const cards = String(e.text || '').trim().split(/\s+/).filter(Boolean);
     if (e.type === 'start') { const c = asCodes(cards)[0]; if (c) start = c; e.tok = -1; continue; }
-    if (e.type === 'draw') { const st = stateNow(); e.counted = !!(st && !st.pending); if (e.counted) { draws++; lastDraw = e.t; } e.tok = null; continue; }
+    if (e.type === 'draw') { pickUp(e); continue; }
     const codes = asCodes(cards);
-    if (!codes.length) { e.tok = null; continue; }
-    if (draws && e.t - lastDraw > AFTER_DRAW) flush();
-    const items = [...Array(draws).fill('p'), ...codes];
-    draws = 0;
+    // Nothing new on a pile that could be seen, after a hand went to the draw pile: a pick-up
+    // (the arm or the camera nudged the picture enough to look like a change)
+    if (!codes.length) { if (e.type === 'pile' && e.reach && e.top) { e.asDraw = true; pickUp(e); } continue; }
+    // The pile was empty at the start: the first card put down is the first card turned over
+    if (!start) { start = codes.shift(); e.first = true; e.tok = -1; if (!codes.length) continue; }
+    const last = pend[pend.length - 1];
+    let joined = [];
+    if (last) {
+      last.canJoin = true;
+      last.joined = last.join != null ? last.join : sameTurn(last, e);
+      if (last.joined) joined = together ? pend.splice(0) : [pend.pop()];
+    }
+    flush();
+    const items = [...joined.map(() => 'p'), ...codes];
     toks.push(items.length === 1 ? items[0] : '(' + items.join(' ') + ')');
     e.tok = toks.length - 1;
+    for (const d of joined) d.tok = e.tok;
   }
   flush();
   // A wild's colour isn't on the card: take it from the next coloured card played on it
@@ -1518,11 +1578,15 @@ function vRender() {
   const {d} = recDecode(), L = d.names, evs = V.events.slice().sort((a, b) => a.t - b.t);
   vlist.innerHTML = evs.map(e => {
     const i = V.events.indexOf(e), step = e.tok != null && e.tok >= 0 ? d.steps[e.tok] : null;
-    const said = e.type === 'start' ? 'First card' : e.type === 'draw' ? (e.off ? 'Reached for the draw pile' : e.counted ? 'Picked up' : 'Took the cards from a stack (not written)') : step ? step.said.join('. ') : e.text ? '' : 'No new card here';
-    const note = e.type !== 'draw' && e.sure === false ? '<em>Check this one</em>' : '';
+    const blank = e.type === 'start' && !e.text;
+    const said = blank ? 'No card down yet' : e.type === 'start' || (e.first && e.tok === -1) ? 'First card'
+      : e.type === 'draw' || e.asDraw ? (e.off ? 'Reached for the draw pile' : e.early ? 'Before the first card (not written)' : !e.counted ? 'Took the cards from a stack (not written)' : step ? step.said.join('. ') : 'Picked up')
+      : step ? step.said.join('. ') : e.text ? '' : 'No new card here';
+    const note = e.type !== 'draw' && e.sure === false && !blank ? '<em>Check this one</em>' : '';
     const pic = e.thumb ? `<img src="${e.thumb}" alt="">` : `<span class="vdk">${BACK}</span>`;
+    const join = e.canJoin && !e.off ? `<select data-j="${i}" aria-label="After the pick-up at ${mmss(e.t)}"><option value="0"${e.joined ? '' : ' selected'}>Then the next player’s turn</option><option value="1"${e.joined ? ' selected' : ''}>Then they played the next card</option></select>` : '';
     const code = e.type === 'draw' ? '<span></span>' : `<input data-i="${i}" value="${esc(e.text || '')}" placeholder="none" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Cards at ${mmss(e.t)}">`;
-    return `<li class="${e.off ? 'dim' : ''}${!e.text && e.type === 'pile' ? ' dim' : ''}${e.sure === false && e.type !== 'draw' ? ' unsure' : ''}"><button class="vt" data-t="${e.t}" aria-label="Show ${mmss(e.t)} in the video">${mmss(e.t)}</button>${pic}${code}<span class="vw">${esc(said)}${note}</span><button class="vx" data-x="${i}" aria-label="${e.off ? 'Put back' : 'Leave out'} the row at ${mmss(e.t)}">${e.off ? '↺' : '×'}</button></li>`;
+    return `<li class="${e.off ? 'dim' : ''}${(!e.text && e.type === 'pile' && !e.asDraw) || (e.type === 'draw' && !e.counted) || blank ? ' dim' : ''}${e.sure === false && e.type !== 'draw' && !blank ? ' unsure' : ''}"><button class="vt" data-t="${e.t}" aria-label="Show ${mmss(e.t)} in the video">${mmss(e.t)}</button>${pic}${code}<span class="vw">${esc(said)}${note}${join}</span><button class="vx" data-x="${i}" aria-label="${e.off ? 'Put back' : 'Leave out'} the row at ${mmss(e.t)}">${e.off ? '↺' : '×'}</button></li>`;
   }).join('');
 }
 vlist.addEventListener('click', e => {
@@ -1531,6 +1595,8 @@ vlist.addEventListener('click', e => {
   if (x && !V.busy) { const ev = V.events[+x.dataset.x]; ev.off = !ev.off; vWrite(); }
 });
 vlist.addEventListener('change', e => {
+  const sel = e.target.closest('select[data-j]');
+  if (sel && !V.busy) { V.events[+sel.dataset.j].join = sel.value === '1'; vWrite(); return; }
   const inp = e.target.closest('input[data-i]');
   if (!inp || V.busy) return;
   const ev = V.events[+inp.dataset.i];
@@ -1556,8 +1622,9 @@ $('vgo').addEventListener('click', async () => {
     for (const e of shots) { const b = await e.img; e.thumb = b ? URL.createObjectURL(b) : ''; }
     V.events = events;
     await readShots(shots, deck, ctl.signal);
-    const b = vWrite(), plays = V.events.filter(e => e.type === 'pile' && e.tok != null).length, unsure = V.events.filter(e => e.sure === false).length;
-    vProgress(1, `Done: ${plays} turn${plays === 1 ? '' : 's'} with cards found${unsure ? `, ${unsure} to check` : ''}${b.guessed ? `, ${b.guessed} wild colour${b.guessed === 1 ? '' : 's'} guessed` : ''}. Fix anything wrong in the list, then press Watch replay.`);
+    const b = vWrite(), plays = V.events.filter(e => e.type === 'pile' && !e.asDraw && e.tok != null && e.tok >= 0).length;
+    const picks = V.events.filter(e => e.counted).length, unsure = V.events.filter(e => e.sure === false && !(e.type === 'start' && !e.text)).length;
+    vProgress(1, `Done: ${plays} turn${plays === 1 ? '' : 's'} with cards found, ${picks} pick-up${picks === 1 ? '' : 's'}${unsure ? `, ${unsure} to check` : ''}${b.guessed ? `, ${b.guessed} wild colour${b.guessed === 1 ? '' : 's'} guessed` : ''}. Fix anything wrong in the list, then press Watch replay.`);
   } catch (e) {
     if (e && e.code === 'cancelled') vProgress(0, 'Stopped.');
     else if (e && e.code === 'play') vProgress(0, 'This browser couldn’t play the video. Try an MP4 video.');
